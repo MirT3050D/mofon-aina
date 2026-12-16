@@ -131,7 +131,7 @@ gcloud run deploy "${SERVICE_NAME}" \
   --memory=512Mi \
   --cpu=1 \
   --add-cloudsql-instances="${CLOUD_SQL_CONNECTION_NAME}" \
-  --set-env-vars="DJANGO_DEBUG=false,CLOUD_SQL_CONNECTION_NAME=${CLOUD_SQL_CONNECTION_NAME},POSTGRES_DB=${DB_NAME},POSTGRES_USER=${DB_USER},GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_LOCATION=${VERTEX_LOCATION},GEMINI_MODEL=gemini-2.5-flash,PASTOR_AI_MODE=vertex,MANA_SOURCE_URL=https://www.mana-isanandro.fr/" \
+  --set-env-vars="DJANGO_DEBUG=false,CLOUD_SQL_CONNECTION_NAME=${CLOUD_SQL_CONNECTION_NAME},POSTGRES_DB=${DB_NAME},POSTGRES_USER=${DB_USER},GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_LOCATION=${VERTEX_LOCATION},GEMINI_MODEL=gemini-2.5-flash,PASTOR_AI_MODE=vertex,MANA_SOURCE_URL=https://www.mana-isanandro.fr/mana-anio/" \
   --set-secrets="DJANGO_SECRET_KEY=mofon-django-secret-key:latest,POSTGRES_PASSWORD=mofon-db-password:latest,SCHEDULER_SECRET=mofon-scheduler-secret:latest"
 
 SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" \

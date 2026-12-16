@@ -21,8 +21,9 @@ MAX_RESPONSE_BYTES = 1_500_000  # 1.5 MB cap against memory DoS
 REQUEST_TIMEOUT_SECONDS = 15.0
 
 VERSE_REF_RE = re.compile(
-    r"\b([1-3]?\s?[A-Z][a-zàâéèêîôùç'’\-]+(?:\s+[A-Z][a-zàâéèêîôùç'’\-]+)?\s+\d{1,3}\s*:\s*\d{1,3}(?:\s*[-–]\s*\d{1,3})?)"
+    r"\b([1-3]?\s?[A-Z][a-zàâéèêîôùç'’\-]+(?:\s+[A-Z][a-zàâéèêîôùç'’\-]+)?\s+\d{1,3}\s*[:.]\s*\d{1,3}(?:\s*[-–]\s*\d{1,3})?)"
 )
+QUOTED_VERSE_RE = re.compile(r"[“\"«]([^”\"»]{20,260})[”\"»]")
 
 
 @dataclass(frozen=True)
@@ -65,13 +66,82 @@ def validate_source_url(url: str) -> str:
     return url
 
 
+def _parse_mana_api_container(soup: BeautifulSoup, source_url: str) -> ScrapedMana | None:
+    """Parse the live mana-isanandro.fr/mana-anio/ block delimited by _manaapi_ / _manaapifin_."""
+    target_div = None
+    for div in soup.select("div.et_pb_text_inner, div.entry-content, article"):
+        txt = div.get_text(" ")
+        if "_manaapi_" in txt and "_manaapifin_" in txt:
+            target_div = div
+            # Prefer the innermost container that has both markers
+            inner = div.find(
+                lambda tag: tag.name == "div"
+                and "_manaapi_" in tag.get_text(" ")
+                and "_manaapifin_" in tag.get_text(" ")
+            )
+            if inner is not None:
+                target_div = inner
+            break
+
+    if target_div is None:
+        return None
+
+    date_heading = target_div.find("h2")
+    date_label = normalize_whitespace(date_heading.get_text(" ")) if date_heading else ""
+
+    h3_tags = target_div.find_all("h3")
+    raw_ref = normalize_whitespace(h3_tags[0].get_text(" ")) if len(h3_tags) >= 1 else ""
+    theme_title = normalize_whitespace(h3_tags[1].get_text(" ")) if len(h3_tags) >= 2 else ""
+
+    # Clean hymn spacing like "MALAKIA 2.1-17  F. 5" -> "MALAKIA 2.1-17 · F. 5"
+    reference = re.sub(r"\s+(F\.\s*\d+)\b", r" · \1", raw_ref).strip()
+
+    paragraphs: list[str] = []
+    for p in target_div.find_all("p"):
+        text = normalize_whitespace(p.get_text(" "))
+        if not text or text in {"_manaapi_", "_manaapifin_"}:
+            continue
+        text = text.replace("_manaapi_", "").replace("_manaapifin_", "").strip()
+        if text:
+            paragraphs.append(text)
+
+    if not reference or not paragraphs:
+        return None
+
+    mana_explanation = "\n\n".join(paragraphs)
+
+    # Build a clear ScriptureHero verse/summary line (theme + key scripture quote if present)
+    quote_match = QUOTED_VERSE_RE.search(mana_explanation)
+    if theme_title and quote_match:
+        verse_text = f"{theme_title} — “{normalize_whitespace(quote_match.group(1))}”"
+    elif theme_title and date_label:
+        first_sentence = paragraphs[0].split(".")[0].strip()
+        verse_text = f"{theme_title} ({date_label}) — {first_sentence}."
+    elif quote_match:
+        verse_text = f"“{normalize_whitespace(quote_match.group(1))}”"
+    else:
+        verse_text = paragraphs[0]
+
+    return ScrapedMana(
+        reference=reference[:120],
+        verse_text=verse_text,
+        mana_explanation=mana_explanation,
+        source_url=source_url,
+    )
+
+
 def parse_mana_html(html: str, source_url: str) -> ScrapedMana:
     """Extract scripture reference, verse text, and devotional explanation from HTML."""
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup(["script", "style", "noscript", "nav", "footer", "header"]):
         tag.decompose()
 
-    # 1. Explicit semantic selectors first (supports custom/structured Mana templates)
+    # 1. Live Mana Isan'andro (_manaapi_ ... _manaapifin_) block
+    live_parsed = _parse_mana_api_container(soup, source_url)
+    if live_parsed is not None:
+        return live_parsed
+
+    # 2. Explicit semantic selectors fallback (structured templates & unit tests)
     ref_el = soup.select_one(
         ".mana-reference, .verse-reference, [data-mana='reference'], h2.reference, .entry-title"
     )
@@ -167,6 +237,7 @@ def fetch_and_ingest_mana(
                 "reference": scraped.reference,
                 "verse_text": scraped.verse_text,
                 "mana_explanation": scraped.mana_explanation,
+                "adapted_explanations": {},
                 "source_url": scraped.source_url,
                 "content_hash": new_hash,
             },

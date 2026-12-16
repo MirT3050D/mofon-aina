@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from django.core.management.base import BaseCommand
 
 from core.models import DailyMana
-from core.services.scraper import compute_content_hash
+from core.services.scraper import compute_content_hash, fetch_and_ingest_mana
 
 SAMPLE_DEVOTIONALS = [
     {
@@ -105,8 +105,27 @@ class Command(BaseCommand):
             self.stdout.write("DailyMana already populated; skipping --if-empty seed.")
             return
         today = date.today()
+        live_ingested = False
+        try:
+            result = fetch_and_ingest_mana(target_date=today)
+            if result.mana is not None:
+                live_ingested = True
+                self.stdout.write(
+                    self.style.SUCCESS(
+                        f"Ingested live Mana Isan'andro for {today}: {result.mana.reference}"
+                    )
+                )
+        except Exception as exc:
+            self.stdout.write(
+                self.style.WARNING(
+                    f"Live Mana scrape unavailable ({exc}); using fallback seed for today."
+                )
+            )
+
         created_count = 0
         for item in SAMPLE_DEVOTIONALS:
+            if item["offset_days"] == 0 and live_ingested:
+                continue
             target_date = today - timedelta(days=item["offset_days"])
             content_hash = compute_content_hash(item["reference"], item["verse_text"])
             _, created = DailyMana.objects.update_or_create(
@@ -115,7 +134,8 @@ class Command(BaseCommand):
                     "reference": item["reference"],
                     "verse_text": item["verse_text"],
                     "mana_explanation": item["mana_explanation"],
-                    "source_url": "https://www.mana-isanandro.fr/",
+                    "adapted_explanations": {},
+                    "source_url": "https://www.mana-isanandro.fr/mana-anio/",
                     "content_hash": content_hash,
                 },
             )
@@ -123,6 +143,6 @@ class Command(BaseCommand):
                 created_count += 1
         self.stdout.write(
             self.style.SUCCESS(
-                f"Seeded {len(SAMPLE_DEVOTIONALS)} DailyMana records ({created_count} newly created)."
+                f"Seeded DailyMana history ({created_count} newly created)."
             )
         )
