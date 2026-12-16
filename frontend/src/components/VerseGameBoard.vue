@@ -2,7 +2,7 @@
   <div class="verse-board">
     <header class="board-header">
       <span class="pill-terracotta">{{ puzzle.reference }}</span>
-      <span class="micro-label">Level {{ puzzle.level }}</span>
+      <span class="micro-label">{{ t.game.levelPrefix }} {{ puzzle.level }}</span>
     </header>
 
     <!-- Verse display with tactile underlined blanks -->
@@ -45,7 +45,7 @@
 
     <!-- Level 2: Scrambled word tiles that snap into blanks -->
     <div v-if="puzzle.level === 2 && !solved" class="tiles-section">
-      <p class="micro-label">Tap words in order to fill the blanks</p>
+      <p class="micro-label">{{ t.game.tapWordsOrder }}</p>
       <div class="tile-bank">
         <button
           v-for="(word, idx) in puzzle.choices"
@@ -61,7 +61,7 @@
       <div class="board-actions">
         <button type="button" class="btn-ghost" @click="resetBoard">
           <RotateCcw :size="15" :stroke-width="1.6" />
-          Reset
+          {{ t.game.reset }}
         </button>
         <button
           type="button"
@@ -69,7 +69,7 @@
           :disabled="Object.keys(filledByToken).length < puzzle.blankIndices.length"
           @click="checkLevel2"
         >
-          Check Verse
+          {{ t.game.checkVerse }}
         </button>
       </div>
     </div>
@@ -81,7 +81,7 @@
       @submit.prevent="checkLevel3"
     >
       <p class="micro-label">
-        Type the missing words (accents &amp; capitalization are forgiven)
+        {{ t.game.recallHint }}
       </p>
       <div class="recall-inputs">
         <label
@@ -89,18 +89,18 @@
           :key="tokenIdx"
           class="recall-field"
         >
-          <span class="micro-label">Blank {{ pos + 1 }}</span>
+          <span class="micro-label">{{ t.game.blankLabel }} {{ pos + 1 }}</span>
           <input
             v-model="recallInputs[tokenIdx]"
             type="text"
             class="form-input"
-            :placeholder="`Word ${pos + 1}`"
+            :placeholder="`${t.game.wordPlaceholder} ${pos + 1}`"
             autocomplete="off"
           />
         </label>
       </div>
       <div class="board-actions">
-        <button type="submit" class="btn-primary">Verify Recall</button>
+        <button type="submit" class="btn-primary">{{ t.game.verifyRecall }}</button>
       </div>
     </form>
 
@@ -111,7 +111,7 @@
 
     <div v-if="solved" class="board-actions">
       <button type="button" class="btn-primary" @click="$emit('next')">
-        Next Verse
+        {{ t.game.nextVerse }}
         <ArrowRight :size="16" :stroke-width="1.75" />
       </button>
     </div>
@@ -122,12 +122,15 @@
 import { reactive, ref, watch } from 'vue';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { ArrowRight, RotateCcw } from 'lucide-vue-next';
+import { useI18n } from '@/i18n/useI18n';
 import {
   isRecallMatch,
   normalizeForRecall,
   scoreLevel,
   type VersePuzzle,
 } from '@/services/verseGame';
+
+const { t, format } = useI18n();
 
 const props = defineProps<{
   puzzle: VersePuzzle;
@@ -171,7 +174,7 @@ watch(
 function completePuzzle() {
   solved.value = true;
   const earned = scoreLevel(props.puzzle.level, attempts.value);
-  feedback.value = `Well remembered! +${earned} mastery points.`;
+  feedback.value = format(t.value.game.wellRemembered, { score: earned });
   triggerHaptic();
   emit('completed', earned);
 }
@@ -184,7 +187,7 @@ function submitLevel1Choice(choice: string) {
     filledByToken[blankIdx] = expected;
     completePuzzle();
   } else {
-    feedback.value = 'Not quite that word — read the surrounding verse and try again.';
+    feedback.value = t.value.game.wrongChoice;
     triggerHaptic();
   }
 }
@@ -223,7 +226,7 @@ function checkLevel2() {
   if (allMatch) {
     completePuzzle();
   } else {
-    feedback.value = 'Some tiles are in the wrong blank. Tap any filled blank to swap it.';
+    feedback.value = t.value.game.wrongTiles;
     triggerHaptic();
   }
 }
@@ -243,7 +246,7 @@ function checkLevel3() {
   if (allCorrect) {
     completePuzzle();
   } else {
-    feedback.value = 'Close! Double-check the remaining underlined word(s) and try again.';
+    feedback.value = t.value.game.wrongRecall;
     triggerHaptic();
   }
 }

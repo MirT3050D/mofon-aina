@@ -3,10 +3,10 @@
     <ion-content :fullscreen="true">
       <main class="editorial-container">
         <header class="journal-header">
-          <span class="micro-label">Spiritual Journal</span>
-          <h1 class="journal-title serif-display">Summary Cards</h1>
+          <span class="micro-label">{{ t.journal.eyebrow }}</span>
+          <h1 class="journal-title serif-display">{{ t.journal.title }}</h1>
           <p class="journal-sub">
-            Your saved takeaways, practical steps, and prayers. Tap any card to revisit that day's conversation.
+            {{ t.journal.subtitle }}
           </p>
         </header>
 
@@ -24,9 +24,9 @@
         </section>
 
         <div v-else class="surface-card empty-journal">
-          <p class="serif-display empty-heading">Your journal pages are ready.</p>
+          <p class="serif-display empty-heading">{{ t.journal.emptyHeading }}</p>
           <p class="empty-copy">
-            Complete a reflection with your Pastor and tap <strong>Finish &amp; Save Card</strong> to archive your first takeaway.
+            {{ t.journal.emptyCopyBefore }}<strong>{{ t.journal.emptyCopyHighlight }}</strong>{{ t.journal.emptyCopyAfter }}
           </p>
         </div>
       </main>
@@ -46,7 +46,7 @@
                 <h2 class="serif-display sheet-ref">{{ selectedSession.mana.reference }}</h2>
               </div>
               <button type="button" class="btn-ghost" @click="sheetOpen = false">
-                Close
+                {{ t.common.close }}
               </button>
             </header>
 
@@ -62,7 +62,7 @@
                 :key="msg.id"
                 :class="msg.role === 'model' ? 'archive-pastor' : 'archive-user'"
               >
-                <span class="micro-label">{{ msg.role === 'model' ? 'Pastor' : 'You' }}</span>
+                <span class="micro-label">{{ msg.role === 'model' ? t.common.pastor : t.common.you }}</span>
                 <p class="archive-text">{{ msg.content }}</p>
               </div>
             </div>
@@ -77,10 +77,12 @@
 import { computed, onMounted, ref } from 'vue';
 import { IonContent, IonModal, IonPage } from '@ionic/vue';
 import SummaryCard from '@/components/SummaryCard.vue';
+import { useI18n } from '@/i18n/useI18n';
 import { usePastorStore } from '@/stores/usePastorStore';
 import type { MeditationSession } from '@/types/models';
 
 const pastorStore = usePastorStore();
+const { t } = useI18n();
 
 const sheetOpen = ref(false);
 const selectedSession = ref<MeditationSession | null>(null);

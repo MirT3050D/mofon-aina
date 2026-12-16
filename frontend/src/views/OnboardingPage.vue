@@ -3,10 +3,13 @@
     <ion-content :fullscreen="true">
       <main class="editorial-container onboarding-wrap">
         <header class="brand-header">
-          <span class="micro-label">Mana Isan'andro</span>
+          <div class="brand-top-row">
+            <span class="micro-label">Mana Isan'andro</span>
+            <LanguageSwitcher @change="onLanguageSwitch" />
+          </div>
           <h1 class="brand-title serif-display">Mofon'Aina</h1>
           <p class="brand-subtitle reading-measure">
-            A quiet daily table for scripture reading, pastoral reflection, and verse remembrance.
+            {{ t.onboarding.subtitle }}
           </p>
         </header>
 
@@ -17,7 +20,7 @@
             :class="{ active: mode === 'register' }"
             @click="mode = 'register'"
           >
-            Begin Journal
+            {{ t.onboarding.beginJournal }}
           </button>
           <button
             type="button"
@@ -25,7 +28,7 @@
             :class="{ active: mode === 'login' }"
             @click="mode = 'login'"
           >
-            Sign In
+            {{ t.onboarding.signIn }}
           </button>
         </div>
 
@@ -36,7 +39,7 @@
         <!-- Sign In Form -->
         <form v-if="mode === 'login'" class="surface-card form-stack" @submit.prevent="handleLogin">
           <label class="field-group">
-            <span class="micro-label">Username</span>
+            <span class="micro-label">{{ t.onboarding.username }}</span>
             <input
               v-model.trim="loginForm.username"
               type="text"
@@ -47,7 +50,7 @@
           </label>
 
           <label class="field-group">
-            <span class="micro-label">Password</span>
+            <span class="micro-label">{{ t.onboarding.password }}</span>
             <input
               v-model="loginForm.password"
               type="password"
@@ -58,7 +61,7 @@
           </label>
 
           <button type="submit" class="btn-primary full-width" :disabled="auth.loading">
-            {{ auth.loading ? 'Opening journal…' : 'Sign In to Mofon\'Aina' }}
+            {{ auth.loading ? t.onboarding.openingJournal : t.onboarding.signInCta }}
           </button>
         </form>
 
@@ -66,7 +69,7 @@
         <form v-else class="surface-card form-stack" @submit.prevent="handleRegister">
           <div class="grid-two">
             <label class="field-group">
-              <span class="micro-label">Username</span>
+              <span class="micro-label">{{ t.onboarding.username }}</span>
               <input
                 v-model.trim="regForm.username"
                 type="text"
@@ -78,18 +81,18 @@
             </label>
 
             <label class="field-group">
-              <span class="micro-label">First Name</span>
+              <span class="micro-label">{{ t.onboarding.firstName }}</span>
               <input
                 v-model.trim="regForm.first_name"
                 type="text"
                 class="form-input"
-                placeholder="Optional"
+                :placeholder="t.onboarding.optional"
               />
             </label>
           </div>
 
           <label class="field-group">
-            <span class="micro-label">Password (minimum 12 characters)</span>
+            <span class="micro-label">{{ t.onboarding.passwordRegisterLabel }}</span>
             <input
               v-model="regForm.password"
               type="password"
@@ -98,15 +101,15 @@
               maxlength="128"
               required
               autocomplete="new-password"
-              placeholder="Use a memorable phrase of 12+ characters"
+              :placeholder="t.onboarding.passwordPlaceholder"
             />
           </label>
 
           <label class="field-group">
-            <span class="micro-label">Birth Date (adapts pastoral voice to your season of life)</span>
+            <span class="micro-label">{{ t.onboarding.birthDateLabel }}</span>
             <input v-model="regForm.birth_date" type="date" class="form-input" />
             <span class="tier-caption">
-              Age calibration:
+              {{ t.ageTiers.label }}
               <strong>{{ ageTierLabel }}</strong>
             </span>
           </label>
@@ -114,7 +117,7 @@
           <hr class="hairline-divider" />
 
           <div class="field-group">
-            <span class="micro-label">Pastor Persona (Quick Starting Tone)</span>
+            <span class="micro-label">{{ t.onboarding.personaQuickLabel }}</span>
             <div class="option-stack">
               <button
                 v-for="item in personaOptions"
@@ -132,7 +135,7 @@
 
           <label class="field-group">
             <div class="label-row">
-              <span class="micro-label">Or Write How You Want Your Pastor to Speak</span>
+              <span class="micro-label">{{ t.onboarding.customStyleLabel }}</span>
               <span class="char-counter">{{ regForm.custom_pastor_style.length }} / 280</span>
             </div>
             <textarea
@@ -140,14 +143,18 @@
               rows="3"
               maxlength="280"
               class="form-input style-textarea"
-              placeholder="e.g. Speak like a calm mentor using Malagasy proverbs, keep mornings brief, or help me pray through work and exam stress…"
+              :placeholder="t.onboarding.customStylePlaceholder"
             />
           </label>
 
           <div class="grid-two">
             <label class="field-group">
-              <span class="micro-label">Language</span>
-              <select v-model="regForm.preferred_language" class="form-input">
+              <span class="micro-label">{{ t.onboarding.languageLabel }}</span>
+              <select
+                v-model="regForm.preferred_language"
+                class="form-input"
+                @change="setLanguage(regForm.preferred_language)"
+              >
                 <option value="mg">Malagasy</option>
                 <option value="fr">Français</option>
                 <option value="en">English</option>
@@ -155,13 +162,13 @@
             </label>
 
             <label class="field-group">
-              <span class="micro-label">Daily Reminder Time</span>
+              <span class="micro-label">{{ t.onboarding.reminderTimeLabel }}</span>
               <input v-model="regForm.reminder_time" type="time" class="form-input" />
             </label>
           </div>
 
           <div class="field-group">
-            <span class="micro-label">Discipline Reminder Level</span>
+            <span class="micro-label">{{ t.onboarding.reminderLevelLabel }}</span>
             <div class="option-stack">
               <button
                 v-for="lvl in reminderOptions"
@@ -171,14 +178,14 @@
                 :class="{ selected: regForm.reminder_level === lvl.value }"
                 @click="regForm.reminder_level = lvl.value"
               >
-                <strong>Level {{ lvl.value }} · {{ lvl.title }}</strong>
+                <strong>{{ lvl.title }}</strong>
                 <span>{{ lvl.desc }}</span>
               </button>
             </div>
           </div>
 
           <button type="submit" class="btn-primary full-width" :disabled="auth.loading">
-            {{ auth.loading ? 'Preparing your journal…' : 'Open Today\'s Mana' }}
+            {{ auth.loading ? t.onboarding.preparingJournal : t.onboarding.openTodaysMana }}
           </button>
         </form>
       </main>
@@ -190,11 +197,14 @@
 import { computed, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { IonContent, IonPage } from '@ionic/vue';
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
+import { useI18n } from '@/i18n/useI18n';
 import { computeAgeTierFromBirthDate, useAuthStore } from '@/stores/useAuthStore';
 import type { PastorPersona, PreferredLanguage, ReminderLevel } from '@/types/models';
 
 const router = useRouter();
 const auth = useAuthStore();
+const { t, language, setLanguage } = useI18n();
 
 const mode = ref<'register' | 'login'>('register');
 const errorMessage = ref('');
@@ -221,53 +231,43 @@ const regForm = reactive<{
   birth_date: '',
   pastor_persona: 'BRO',
   custom_pastor_style: '',
-  preferred_language: 'mg',
+  preferred_language: language.value,
   reminder_time: '07:00',
   reminder_level: 1,
 });
 
-const personaOptions: Array<{ value: PastorPersona; title: string; desc: string }> = [
-  {
-    value: 'BRO',
-    title: 'Big Brother / Friend',
-    desc: 'Grounded, direct, and encouraging like a close older brother.',
-  },
-  {
-    value: 'SHEPHERD',
-    title: 'Warm Shepherd',
-    desc: 'Gentle, patient, comforting, and restorative.',
-  },
-  {
-    value: 'COACH',
-    title: 'Direct Study Coach',
-    desc: 'Clear, practical, and focused on daily obedience.',
-  },
-];
+const personaOptions = computed(() => [
+  { value: 'BRO' as PastorPersona, ...t.value.personas.BRO },
+  { value: 'SHEPHERD' as PastorPersona, ...t.value.personas.SHEPHERD },
+  { value: 'COACH' as PastorPersona, ...t.value.personas.COACH },
+]);
 
-const reminderOptions: Array<{ value: ReminderLevel; title: string; desc: string }> = [
+const reminderOptions = computed(() => [
   {
-    value: 1,
-    title: 'Gentle Notification',
-    desc: 'A quiet daily nudge at your chosen time.',
+    value: 1 as ReminderLevel,
+    title: `1 · ${t.value.reminders.level1Title}`,
+    desc: t.value.reminders.level1Desc,
   },
   {
-    value: 2,
-    title: 'Persistent Alarm',
-    desc: 'Stays visible until you open today’s devotional.',
+    value: 2 as ReminderLevel,
+    title: `2 · ${t.value.reminders.level2Title}`,
+    desc: t.value.reminders.level2Desc,
   },
   {
-    value: 3,
-    title: 'In-App Focus Lock',
-    desc: 'Keeps the app focused on Today + 1 Pastor turn before unlocking other tabs.',
+    value: 3 as ReminderLevel,
+    title: `3 · ${t.value.reminders.level3Title}`,
+    desc: t.value.reminders.level3Desc,
   },
-];
+]);
 
 const ageTierLabel = computed(() => {
   const tier = computeAgeTierFromBirthDate(regForm.birth_date || null);
-  if (tier === 'KID') return 'Kids (<13) — simple, warm, joyful examples';
-  if (tier === 'TEEN') return 'Teens (13–17) — authentic, relatable faith';
-  return 'Adults (18+) — depth, stewardship, and daily endurance';
+  return t.value.ageTiers[tier];
 });
+
+function onLanguageSwitch(code: PreferredLanguage) {
+  regForm.preferred_language = code;
+}
 
 async function handleLogin() {
   errorMessage.value = '';
@@ -275,7 +275,7 @@ async function handleLogin() {
     await auth.login(loginForm.username, loginForm.password);
     await router.replace('/today');
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Unable to sign in.';
+    errorMessage.value = err instanceof Error ? err.message : t.value.onboarding.signInError;
   }
 }
 
@@ -295,7 +295,7 @@ async function handleRegister() {
     });
     await router.replace('/today');
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Unable to create account.';
+    errorMessage.value = err instanceof Error ? err.message : t.value.onboarding.registerError;
   }
 }
 </script>
@@ -312,6 +312,13 @@ async function handleRegister() {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.brand-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .brand-title {

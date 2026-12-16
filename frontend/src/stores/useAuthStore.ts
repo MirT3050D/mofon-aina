@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { apiRequest, ensureCsrfToken, resetCsrfCache } from '@/services/api';
 import { clearAllOfflineUserData } from '@/db/dexie';
+import { setAppLanguage } from '@/i18n/useI18n';
 import { scheduleDisciplineReminder } from '@/services/notifications';
 import type {
   AgeTier,
@@ -62,6 +63,7 @@ export const useAuthStore = defineStore('auth', () => {
       await ensureCsrfToken();
       const profile = await apiRequest<UserProfile>('/auth/me/');
       user.value = profile;
+      setAppLanguage(profile.preferences.preferred_language);
       if (profile.preferences.reminder_level === 3) {
         const today = new Date().toISOString().slice(0, 10);
         if (profile.preferences.last_completed_date !== today) {
@@ -95,6 +97,7 @@ export const useAuthStore = defineStore('auth', () => {
         body: payload,
       });
       user.value = profile;
+      setAppLanguage(profile.preferences.preferred_language);
       await scheduleDisciplineReminder(
         profile.preferences.reminder_time,
         profile.preferences.reminder_level
@@ -113,6 +116,7 @@ export const useAuthStore = defineStore('auth', () => {
         body: { username, password },
       });
       user.value = profile;
+      setAppLanguage(profile.preferences.preferred_language);
       return profile;
     } finally {
       loading.value = false;
@@ -134,6 +138,7 @@ export const useAuthStore = defineStore('auth', () => {
       body: payload,
     });
     user.value = profile;
+    setAppLanguage(profile.preferences.preferred_language);
     await scheduleDisciplineReminder(
       profile.preferences.reminder_time,
       profile.preferences.reminder_level

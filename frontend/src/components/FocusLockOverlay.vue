@@ -8,21 +8,21 @@
     <div class="focus-lock-inner">
       <div class="focus-title-row">
         <Lock :size="16" :stroke-width="1.75" class="lock-icon" />
-        <span class="micro-label focus-heading">Quiet Time Focus</span>
+        <span class="micro-label focus-heading">{{ t.focusLock.heading }}</span>
       </div>
       <p class="focus-copy">
-        Quiet Time Focus — Complete today's reading and 1 reflection turn to unlock the rest of the app.
+        {{ t.focusLock.copy }}
       </p>
       <div class="focus-steps">
         <span class="focus-step" :class="{ done: auth.readingCompletedToday }">
           <CheckCircle2 v-if="auth.readingCompletedToday" :size="14" :stroke-width="1.75" />
           <Circle v-else :size="14" :stroke-width="1.75" />
-          Today's Reading
+          {{ t.focusLock.stepReading }}
         </span>
         <span class="focus-step" :class="{ done: auth.reflectionTurnCompletedToday }">
           <CheckCircle2 v-if="auth.reflectionTurnCompletedToday" :size="14" :stroke-width="1.75" />
           <Circle v-else :size="14" :stroke-width="1.75" />
-          1 Pastor Reflection
+          {{ t.focusLock.stepReflection }}
         </span>
       </div>
     </div>
@@ -31,9 +31,11 @@
 
 <script setup lang="ts">
 import { CheckCircle2, Circle, Lock } from 'lucide-vue-next';
+import { useI18n } from '@/i18n/useI18n';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 const auth = useAuthStore();
+const { t } = useI18n();
 </script>
 
 <style scoped>

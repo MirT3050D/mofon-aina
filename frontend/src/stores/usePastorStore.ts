@@ -8,6 +8,7 @@ import {
   queueOfflineMessage,
 } from '@/db/dexie';
 import { apiRequest } from '@/services/api';
+import { useI18n } from '@/i18n/useI18n';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type {
   ChatMessage,
@@ -154,8 +155,7 @@ export const usePastorStore = defineStore('pastor', () => {
       );
       await syncPendingSessions();
     } catch {
-      statusNotice.value =
-        'Offline — Pastor will reply and sync your card as soon as you reconnect.';
+      statusNotice.value = useI18n().t.value.common.offlinePastorNotice;
     }
   }
 
@@ -179,8 +179,7 @@ export const usePastorStore = defineStore('pastor', () => {
       });
       auth.markReflectionTurnCompleted();
       await refreshPendingCount();
-      statusNotice.value =
-        'Offline — Pastor will reply and sync your card as soon as you reconnect.';
+      statusNotice.value = useI18n().t.value.common.offlinePastorNotice;
       sending.value = false;
       return;
     }
@@ -224,8 +223,7 @@ export const usePastorStore = defineStore('pastor', () => {
       });
       auth.markReflectionTurnCompleted();
       await refreshPendingCount();
-      statusNotice.value =
-        'Offline — Pastor will reply and sync your card as soon as you reconnect.';
+      statusNotice.value = useI18n().t.value.common.offlinePastorNotice;
     } finally {
       sending.value = false;
     }
@@ -272,8 +270,7 @@ export const usePastorStore = defineStore('pastor', () => {
       return result.session.summary_card;
     } catch {
       await db.sessions.update(activeSession.value.id, { pendingFinish: true });
-      statusNotice.value =
-        'Offline — Your Summary Card will be generated and saved once reconnected.';
+      statusNotice.value = useI18n().t.value.common.offlineFinishNotice;
       return null;
     } finally {
       finishing.value = false;

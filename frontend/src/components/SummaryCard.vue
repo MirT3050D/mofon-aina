@@ -15,12 +15,12 @@
     <h3 class="card-title serif-display">{{ card.title }}</h3>
 
     <div class="card-section">
-      <span class="micro-label">Core Takeaway</span>
+      <span class="micro-label">{{ t.journal.coreTakeaway }}</span>
       <p class="card-body">{{ card.core_lesson }}</p>
     </div>
 
     <div class="card-section">
-      <span class="micro-label">Today's Step</span>
+      <span class="micro-label">{{ t.journal.todaysStep }}</span>
       <p class="card-body">{{ card.action_step }}</p>
     </div>
 
@@ -29,7 +29,7 @@
     <p class="card-prayer serif-display">“{{ card.prayer }}”</p>
 
     <footer v-if="clickable" class="card-footer">
-      <span class="micro-label">Tap to read archived conversation</span>
+      <span class="micro-label">{{ t.journal.tapToReadArchive }}</span>
       <BookOpen :size="15" :stroke-width="1.6" />
     </footer>
   </article>
@@ -38,6 +38,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { BookOpen } from 'lucide-vue-next';
+import { useI18n } from '@/i18n/useI18n';
 import type { SummaryCardData } from '@/types/models';
 
 const props = withDefaults(
@@ -52,16 +53,16 @@ const props = withDefaults(
 
 defineEmits<{ (e: 'select'): void }>();
 
-const formattedDate = computed(() => {
-  const parsed = new Date(`${props.date}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return props.date;
-  return parsed.toLocaleDateString(undefined, {
+const { t, formatDate } = useI18n();
+
+const formattedDate = computed(() =>
+  formatDate(props.date, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
     year: 'numeric',
-  });
-});
+  })
+);
 </script>
 
 <style scoped>

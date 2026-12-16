@@ -4,12 +4,12 @@
       <main class="editorial-container game-layout">
         <header class="game-header">
           <div>
-            <span class="micro-label">Scripture Memory</span>
-            <h1 class="game-title serif-display">Verse Recall</h1>
+            <span class="micro-label">{{ t.game.eyebrow }}</span>
+            <h1 class="game-title serif-display">{{ t.game.title }}</h1>
           </div>
           <span class="pill-sage">
             <Award :size="15" :stroke-width="1.75" />
-            {{ masteryScore }} pts
+            {{ masteryScore }} {{ t.common.pts }}
           </span>
         </header>
 
@@ -35,7 +35,7 @@
         />
 
         <div v-else class="surface-card">
-          <p class="serif-display">Read today's Mana first to unlock verses in your recall deck.</p>
+          <p class="serif-display">{{ t.game.emptyDeck }}</p>
         </div>
       </main>
     </ion-content>
@@ -48,15 +48,18 @@ import { IonContent, IonPage } from '@ionic/vue';
 import { Award } from 'lucide-vue-next';
 import VerseGameBoard from '@/components/VerseGameBoard.vue';
 import { db } from '@/db/dexie';
+import { useI18n } from '@/i18n/useI18n';
 import { apiRequest } from '@/services/api';
 import { buildVersePuzzle, type GameLevel } from '@/services/verseGame';
 import type { DailyMana } from '@/types/models';
 
-const levels: Array<{ value: GameLevel; label: string }> = [
-  { value: 1, label: 'Level 1: Choice' },
-  { value: 2, label: 'Level 2: Tiles' },
-  { value: 3, label: 'Level 3: Recall' },
-];
+const { t } = useI18n();
+
+const levels = computed<Array<{ value: GameLevel; label: string }>>(() => [
+  { value: 1, label: t.value.game.level1 },
+  { value: 2, label: t.value.game.level2 },
+  { value: 3, label: t.value.game.level3 },
+]);
 
 const level = ref<GameLevel>(1);
 const verses = ref<Array<{ id: string; reference: string; verse_text: string }>>([]);

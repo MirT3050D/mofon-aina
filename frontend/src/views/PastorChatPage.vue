@@ -7,7 +7,7 @@
           <div class="pastor-identity">
             <span class="monogram serif-display" aria-hidden="true">P</span>
             <div>
-              <span class="micro-label">Pastoral Dialogue</span>
+              <span class="micro-label">{{ t.pastor.dialogueHeading }}</span>
               <div class="persona-row">
                 <span class="pill-terracotta">{{ personaLabel }}</span>
                 <span v-if="pastorStore.activeSession?.mana" class="micro-label">
@@ -27,7 +27,7 @@
             @click="handleFinish"
           >
             <Check :size="15" :stroke-width="1.75" />
-            {{ pastorStore.finishing ? 'Saving…' : 'Finish & Save Card' }}
+            {{ pastorStore.finishing ? t.pastor.saving : t.pastor.finishAndSave }}
           </button>
         </header>
 
@@ -38,7 +38,7 @@
         </div>
 
         <div v-if="pastorStore.pendingCount > 0 && pastorStore.isOnline" class="status-banner sage">
-          Syncing {{ pastorStore.pendingCount }} queued reflection(s)…
+          {{ format(t.common.syncingPending, { count: pastorStore.pendingCount }) }}
         </div>
 
         <!-- Editorial Letter / Journal Dialogue Stream (Zero chat bubbles for Pastor) -->
@@ -55,7 +55,7 @@
             <template v-if="msg.role === 'model'">
               <div class="turn-meta">
                 <span class="serif-initial serif-display">P</span>
-                <span class="micro-label">Pastor · {{ personaLabel }}</span>
+                <span class="micro-label">{{ t.common.pastor }} · {{ personaLabel }}</span>
               </div>
               <p
                 v-for="(para, pIdx) in splitParagraphs(msg.content)"
@@ -69,7 +69,7 @@
             <template v-else>
               <p class="user-prose">{{ msg.content }}</p>
               <span v-if="msg.synced === false" class="micro-label queued-label">
-                Queued offline
+                {{ t.pastor.queuedOffline }}
               </span>
             </template>
           </article>
@@ -86,7 +86,7 @@
         </section>
 
         <div v-else class="surface-card">
-          <p class="serif-display">Opening your quiet conversation…</p>
+          <p class="serif-display">{{ t.pastor.openingConversation }}</p>
         </div>
 
         <!-- Reflection Starter Chips (shown before user's first reply) -->
@@ -112,7 +112,7 @@
             v-model="draft"
             rows="1"
             class="composer-textarea"
-            placeholder="Write your reflection…"
+            :placeholder="t.pastor.composerPlaceholder"
             maxlength="2000"
             @input="autoGrow"
             @keydown.enter.exact.prevent="handleSend"
@@ -121,7 +121,7 @@
             type="submit"
             class="btn-primary send-btn"
             :disabled="!draft.trim() || pastorStore.sending"
-            aria-label="Send reflection"
+            :aria-label="t.pastor.sendAriaLabel"
           >
             <SendHorizontal :size="17" :stroke-width="1.75" />
           </button>
@@ -136,6 +136,7 @@ import { computed, onMounted, ref } from 'vue';
 import { IonContent, IonPage } from '@ionic/vue';
 import { Check, SendHorizontal } from 'lucide-vue-next';
 import SummaryCard from '@/components/SummaryCard.vue';
+import { useI18n } from '@/i18n/useI18n';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useManaStore } from '@/stores/useManaStore';
 import { usePastorStore } from '@/stores/usePastorStore';
@@ -143,15 +144,14 @@ import { usePastorStore } from '@/stores/usePastorStore';
 const auth = useAuthStore();
 const manaStore = useManaStore();
 const pastorStore = usePastorStore();
+const { t, format } = useI18n();
 
 const draft = ref('');
 const textareaEl = ref<HTMLTextAreaElement | null>(null);
 
 const personaLabel = computed(() => {
-  const persona = auth.user?.preferences.pastor_persona;
-  if (persona === 'SHEPHERD') return 'Warm Shepherd';
-  if (persona === 'COACH') return 'Direct Study Coach';
-  return 'Big Brother';
+  const persona = auth.user?.preferences.pastor_persona ?? 'BRO';
+  return t.value.personas[persona].short;
 });
 
 const customStyleNote = computed(() => {
@@ -160,25 +160,10 @@ const customStyleNote = computed(() => {
   return raw.length > 90 ? `${raw.slice(0, 87)}…` : raw;
 });
 
-const starterChips = computed(() => {
-  const lang = auth.user?.preferences.preferred_language ?? 'mg';
-  if (lang === 'fr') {
-    return [
-      'Ce verset rejoint une inquiétude que je porte cette semaine.',
-      'Aide-moi à trouver un pas concret à vivre aujourd’hui.',
-    ];
-  }
-  if (lang === 'en') {
-    return [
-      'This passage meets something heavy I am carrying this week.',
-      'Help me turn this scripture into one concrete step today.',
-    ];
-  }
-  return [
-    'Mikasika zavatra mavesatra ao am-poko ity teny ity anio.',
-    'Ampio aho hahita dingana tsotra azo ampiharina anio.',
-  ];
-});
+const starterChips = computed(() => [
+  t.value.pastor.starterChip1,
+  t.value.pastor.starterChip2,
+]);
 
 function splitParagraphs(text: string): string[] {
   return text
