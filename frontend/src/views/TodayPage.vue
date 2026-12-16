@@ -63,6 +63,23 @@
             :verse-text="manaStore.todayMana.verse_text"
           />
 
+          <div v-if="manaStore.todayMana.is_adapted" class="adapted-row">
+            <span class="pill-sage">
+              {{
+                manaStore.todayMana.adapted_for_tier === 'KID'
+                  ? t.today.adaptedForKid
+                  : t.today.adaptedForTeen
+              }}
+            </span>
+            <button
+              type="button"
+              class="text-toggle-btn"
+              @click="showOriginal = !showOriginal"
+            >
+              {{ showOriginal ? t.today.viewAdaptedMana : t.today.viewOriginalMana }}
+            </button>
+          </div>
+
           <section class="devotional-body reading-measure">
             <p
               v-for="(paragraph, idx) in explanationParagraphs"
@@ -203,6 +220,7 @@ const { t, setLanguage, format, formatDate } = useI18n();
 
 const settingsOpen = ref(false);
 const settingsNotice = ref('');
+const showOriginal = ref(false);
 
 const prefForm = reactive<{
   pastor_persona: PastorPersona;
@@ -231,7 +249,12 @@ const formattedDate = computed(() => {
 });
 
 const explanationParagraphs = computed(() => {
-  const raw = manaStore.todayMana?.mana_explanation || '';
+  const mana = manaStore.todayMana;
+  if (!mana) return [];
+  const raw =
+    showOriginal.value || !mana.display_explanation
+      ? mana.mana_explanation
+      : mana.display_explanation;
   return raw
     .split(/\n{2,}/)
     .map((p) => p.trim())
@@ -246,6 +269,8 @@ async function handleQuickLanguageChange(lang: PreferredLanguage) {
   if (!auth.isAuthenticated) return;
   try {
     await auth.updatePreferences({ preferred_language: lang });
+    showOriginal.value = false;
+    await manaStore.loadTodayMana();
   } catch {
     // Keep UI switched locally even if offline
   }
@@ -272,6 +297,8 @@ async function saveSettings() {
       reminder_time: `${prefForm.reminder_time}:00`,
       reminder_level: prefForm.reminder_level,
     });
+    showOriginal.value = false;
+    await manaStore.loadTodayMana();
     settingsNotice.value = t.value.today.preferencesSaved;
   } catch (err) {
     settingsNotice.value =
@@ -413,5 +440,27 @@ async function goToPastor() {
 .style-textarea {
   resize: vertical;
   line-height: 1.55;
+}
+
+.adapted-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.text-toggle-btn {
+  border: 0;
+  background: transparent;
+  padding: 4px 2px;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 </style>

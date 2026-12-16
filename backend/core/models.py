@@ -72,6 +72,7 @@ class DailyMana(models.Model):
     reference = models.CharField(max_length=120)
     verse_text = models.TextField()
     mana_explanation = models.TextField()
+    adapted_explanations = models.JSONField(default=dict, blank=True)
     source_url = models.URLField(max_length=500)
     content_hash = models.CharField(max_length=64, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)

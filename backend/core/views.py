@@ -177,21 +177,34 @@ class TodayManaView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        UserPreference.objects.get_or_create(user=request.user)
         mana = _get_today_mana()
         if mana is None:
             return Response(
                 {"detail": "Today's Mana Isan'andro is not yet available."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        return Response(DailyManaSerializer(mana).data)
+        return Response(
+            DailyManaSerializer(
+                mana,
+                context={"user": request.user, "generate_adaptation": True},
+            ).data
+        )
 
 
 class RecentManaView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        UserPreference.objects.get_or_create(user=request.user)
         items = DailyMana.objects.order_by("-date")[:30]
-        return Response(DailyManaSerializer(items, many=True).data)
+        return Response(
+            DailyManaSerializer(
+                items,
+                many=True,
+                context={"user": request.user, "generate_adaptation": False},
+            ).data
+        )
 
 
 class TodaySessionView(APIView):

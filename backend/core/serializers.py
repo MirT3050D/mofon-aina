@@ -181,6 +181,10 @@ class ProfileUpdateSerializer(serializers.Serializer):
 
 
 class DailyManaSerializer(serializers.ModelSerializer):
+    display_explanation = serializers.SerializerMethodField()
+    is_adapted = serializers.SerializerMethodField()
+    adapted_for_tier = serializers.SerializerMethodField()
+
     class Meta:
         model = DailyMana
         fields = [
@@ -189,10 +193,45 @@ class DailyManaSerializer(serializers.ModelSerializer):
             "reference",
             "verse_text",
             "mana_explanation",
+            "display_explanation",
+            "is_adapted",
+            "adapted_for_tier",
             "source_url",
             "created_at",
         ]
         read_only_fields = fields
+
+    def _resolve_adaptation(self, obj: DailyMana) -> tuple[str, bool, str]:
+        user = self.context.get("user")
+        if not user or not getattr(user, "is_authenticated", False):
+            return obj.mana_explanation, False, "ADULT"
+        age_tier = getattr(user, "age_tier", "ADULT")
+        if age_tier not in ("KID", "TEEN"):
+            return obj.mana_explanation, False, "ADULT"
+        prefs = getattr(user, "preferences", None)
+        language = prefs.preferred_language if prefs else UserPreference.Language.MG
+        generate = bool(self.context.get("generate_adaptation", False))
+        from core.services.pastor_ai import get_adapted_mana_explanation
+
+        text, adapted = get_adapted_mana_explanation(
+            obj,
+            age_tier=age_tier,
+            language=language,
+            generate_if_missing=generate,
+        )
+        return text, adapted, age_tier
+
+    def get_display_explanation(self, obj: DailyMana) -> str:
+        text, _, _ = self._resolve_adaptation(obj)
+        return text
+
+    def get_is_adapted(self, obj: DailyMana) -> bool:
+        _, adapted, _ = self._resolve_adaptation(obj)
+        return adapted
+
+    def get_adapted_for_tier(self, obj: DailyMana) -> str:
+        _, _, tier = self._resolve_adaptation(obj)
+        return tier
 
 
 class ChatMessageSerializer(serializers.ModelSerializer):

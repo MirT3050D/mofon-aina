@@ -88,6 +88,10 @@ export interface TranslationDictionary {
     preferencesSaved: string;
     preferencesError: string;
     testFocusLock: string;
+    adaptedForKid: string;
+    adaptedForTeen: string;
+    viewOriginalMana: string;
+    viewAdaptedMana: string;
   };
   pastor: {
     dialogueHeading: string;
@@ -241,6 +245,10 @@ export const MESSAGES: Record<PreferredLanguage, TranslationDictionary> = {
       preferencesSaved: 'Voatahiry ny fandrindrana.',
       preferencesError: 'Tsy afaka nitahiry ny fandrindrana.',
       testFocusLock: 'Andramo ny Fotoana Mangina',
+      adaptedForKid: 'Nohamoraina ho an’ny Ankizy (<13)',
+      adaptedForTeen: 'Namboarina ho an’ny Tanora (13–17)',
+      viewOriginalMana: 'Jereo ny lahatsoratra fototra',
+      viewAdaptedMana: 'Hiverina amin’ny nohamoraina',
     },
     pastor: {
       dialogueHeading: 'Fifanakalozana ara-panahy',
@@ -394,6 +402,10 @@ export const MESSAGES: Record<PreferredLanguage, TranslationDictionary> = {
       preferencesSaved: 'Préférences enregistrées.',
       preferencesError: "Impossible d'enregistrer les préférences.",
       testFocusLock: 'Tester le Mode Recueillement',
+      adaptedForKid: 'Adapté pour les Enfants (<13)',
+      adaptedForTeen: 'Adapté pour les Ados (13–17)',
+      viewOriginalMana: 'Voir le texte original',
+      viewAdaptedMana: 'Revenir à la version adaptée',
     },
     pastor: {
       dialogueHeading: 'Dialogue Pastoral',
@@ -547,6 +559,10 @@ export const MESSAGES: Record<PreferredLanguage, TranslationDictionary> = {
       preferencesSaved: 'Preferences saved.',
       preferencesError: 'Unable to save settings.',
       testFocusLock: 'Test Quiet Time Focus Lock',
+      adaptedForKid: 'Adapted for Kids (<13)',
+      adaptedForTeen: 'Adapted for Teens (13–17)',
+      viewOriginalMana: 'Read original Mana',
+      viewAdaptedMana: 'Back to adapted version',
     },
     pastor: {
       dialogueHeading: 'Pastoral Dialogue',

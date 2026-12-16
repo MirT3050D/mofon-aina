@@ -32,6 +32,9 @@ export interface DailyMana {
   reference: string;
   verse_text: string;
   mana_explanation: string;
+  display_explanation?: string;
+  is_adapted?: boolean;
+  adapted_for_tier?: AgeTier;
   source_url: string;
   created_at: string;
 }
