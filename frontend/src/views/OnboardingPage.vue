@@ -114,7 +114,7 @@
           <hr class="hairline-divider" />
 
           <div class="field-group">
-            <span class="micro-label">Pastor Persona</span>
+            <span class="micro-label">Pastor Persona (Quick Starting Tone)</span>
             <div class="option-stack">
               <button
                 v-for="item in personaOptions"
@@ -129,6 +129,20 @@
               </button>
             </div>
           </div>
+
+          <label class="field-group">
+            <div class="label-row">
+              <span class="micro-label">Or Write How You Want Your Pastor to Speak</span>
+              <span class="char-counter">{{ regForm.custom_pastor_style.length }} / 280</span>
+            </div>
+            <textarea
+              v-model="regForm.custom_pastor_style"
+              rows="3"
+              maxlength="280"
+              class="form-input style-textarea"
+              placeholder="e.g. Speak like a calm mentor using Malagasy proverbs, keep mornings brief, or help me pray through work and exam stress…"
+            />
+          </label>
 
           <div class="grid-two">
             <label class="field-group">
@@ -196,6 +210,7 @@ const regForm = reactive<{
   password: string;
   birth_date: string;
   pastor_persona: PastorPersona;
+  custom_pastor_style: string;
   preferred_language: PreferredLanguage;
   reminder_time: string;
   reminder_level: ReminderLevel;
@@ -205,6 +220,7 @@ const regForm = reactive<{
   password: '',
   birth_date: '',
   pastor_persona: 'BRO',
+  custom_pastor_style: '',
   preferred_language: 'mg',
   reminder_time: '07:00',
   reminder_level: 1,
@@ -272,6 +288,7 @@ async function handleRegister() {
       password: regForm.password,
       birth_date: regForm.birth_date || null,
       pastor_persona: regForm.pastor_persona,
+      custom_pastor_style: regForm.custom_pastor_style.trim(),
       preferred_language: regForm.preferred_language,
       reminder_time: `${regForm.reminder_time}:00`,
       reminder_level: regForm.reminder_level,
@@ -397,5 +414,22 @@ async function handleRegister() {
 
 .full-width {
   width: 100%;
+}
+
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.char-counter {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.style-textarea {
+  resize: vertical;
+  line-height: 1.55;
 }
 </style>

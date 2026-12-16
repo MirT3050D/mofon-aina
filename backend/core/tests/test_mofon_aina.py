@@ -102,6 +102,7 @@ class PastorPromptTests(TestCase):
         prefs = UserPreference.objects.create(
             user=user,
             pastor_persona=UserPreference.Persona.SHEPHERD,
+            custom_pastor_style="Speak like a gentle mentor using Malagasy proverbs and short evening prayers.",
             preferred_language=UserPreference.Language.FR,
         )
         prev_mana = DailyMana.objects.create(
@@ -141,6 +142,8 @@ class PastorPromptTests(TestCase):
         self.assertIn("Christ-centered Christian pastor", instruction)
         self.assertIn("GENERATIONAL CALIBRATION (TEEN)", instruction)
         self.assertIn("PERSONA & LANGUAGE (SHEPHERD / French)", instruction)
+        self.assertIn("USER CUSTOM STYLE PREFERENCE", instruction)
+        self.assertIn("Malagasy proverbs", instruction)
         self.assertIn("RECENT PASTORAL MEMORY (Last 3 Reflections)", instruction)
         self.assertIn("Prier 2 minutes avant les cours.", instruction)
 
@@ -237,6 +240,7 @@ class ApiSecurityAndFlowTests(TestCase):
                 "password": "GracefulMorning!2026",
                 "birth_date": "1998-05-12",
                 "pastor_persona": "BRO",
+                "custom_pastor_style": "Keep reflections short and encouraging before morning commute.",
                 "preferred_language": "mg",
                 "reminder_level": 3,
             },
@@ -245,6 +249,22 @@ class ApiSecurityAndFlowTests(TestCase):
         self.assertEqual(strong.status_code, 201)
         self.assertEqual(strong.data["age_tier"], "ADULT")
         self.assertEqual(strong.data["masked_email"], "h**y@example.com")
+        self.assertEqual(
+            strong.data["preferences"]["custom_pastor_style"],
+            "Keep reflections short and encouraging before morning commute.",
+        )
+
+        # Updating custom_pastor_style via PATCH /api/auth/me/
+        patched = self.client.patch(
+            "/api/auth/me/",
+            {"custom_pastor_style": "Use gentle metaphors from nature and focus on gratitude."},
+            format="json",
+        )
+        self.assertEqual(patched.status_code, 200)
+        self.assertEqual(
+            patched.data["preferences"]["custom_pastor_style"],
+            "Use gentle metaphors from nature and focus on gratitude.",
+        )
 
         user = User.objects.get(username="hery.mana")
         self.assertTrue(user.password.startswith("argon2$"))

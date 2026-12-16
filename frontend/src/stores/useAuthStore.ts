@@ -83,6 +83,7 @@ export const useAuthStore = defineStore('auth', () => {
     password: string;
     birth_date?: string | null;
     pastor_persona: PastorPersona;
+    custom_pastor_style?: string;
     preferred_language: PreferredLanguage;
     reminder_time: string;
     reminder_level: ReminderLevel;
@@ -122,6 +123,7 @@ export const useAuthStore = defineStore('auth', () => {
     first_name?: string;
     birth_date?: string | null;
     pastor_persona?: PastorPersona;
+    custom_pastor_style?: string;
     preferred_language?: PreferredLanguage;
     reminder_time?: string;
     reminder_level?: ReminderLevel;

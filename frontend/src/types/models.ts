@@ -6,6 +6,7 @@ export type SessionStatus = 'IN_PROGRESS' | 'COMPLETED';
 
 export interface UserPreferences {
   pastor_persona: PastorPersona;
+  custom_pastor_style: string;
   preferred_language: PreferredLanguage;
   reminder_time: string;
   reminder_level: ReminderLevel;

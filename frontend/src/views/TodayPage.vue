@@ -105,12 +105,26 @@
 
             <form class="surface-card form-stack" @submit.prevent="saveSettings">
               <label class="field-group">
-                <span class="micro-label">Pastor Persona</span>
+                <span class="micro-label">Pastor Persona (Base Tone)</span>
                 <select v-model="prefForm.pastor_persona" class="form-input">
                   <option value="BRO">Big Brother / Friend</option>
                   <option value="SHEPHERD">Warm Shepherd</option>
                   <option value="COACH">Direct Study Coach</option>
                 </select>
+              </label>
+
+              <label class="field-group">
+                <div class="label-row">
+                  <span class="micro-label">Custom Pastor Style (Free Text)</span>
+                  <span class="char-counter">{{ prefForm.custom_pastor_style.length }} / 280</span>
+                </div>
+                <textarea
+                  v-model="prefForm.custom_pastor_style"
+                  rows="3"
+                  maxlength="280"
+                  class="form-input style-textarea"
+                  placeholder="Write what you want — e.g. gentle Malagasy proverbs, short morning devotionals, praying over family or studies…"
+                />
               </label>
 
               <label class="field-group">
@@ -173,11 +187,13 @@ const settingsNotice = ref('');
 
 const prefForm = reactive<{
   pastor_persona: PastorPersona;
+  custom_pastor_style: string;
   preferred_language: PreferredLanguage;
   reminder_time: string;
   reminder_level: ReminderLevel;
 }>({
   pastor_persona: 'BRO',
+  custom_pastor_style: '',
   preferred_language: 'mg',
   reminder_time: '07:00',
   reminder_level: 1,
@@ -212,6 +228,7 @@ onMounted(() => {
 function openSettings() {
   if (auth.user) {
     prefForm.pastor_persona = auth.user.preferences.pastor_persona;
+    prefForm.custom_pastor_style = auth.user.preferences.custom_pastor_style || '';
     prefForm.preferred_language = auth.user.preferences.preferred_language;
     prefForm.reminder_time = auth.user.preferences.reminder_time.slice(0, 5);
     prefForm.reminder_level = auth.user.preferences.reminder_level;
@@ -224,6 +241,7 @@ async function saveSettings() {
   try {
     await auth.updatePreferences({
       pastor_persona: prefForm.pastor_persona,
+      custom_pastor_style: prefForm.custom_pastor_style.trim(),
       preferred_language: prefForm.preferred_language,
       reminder_time: `${prefForm.reminder_time}:00`,
       reminder_level: prefForm.reminder_level,
@@ -349,5 +367,22 @@ async function goToPastor() {
   display: flex;
   justify-content: space-between;
   gap: 10px;
+}
+
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.char-counter {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.style-textarea {
+  resize: vertical;
+  line-height: 1.55;
 }
 </style>

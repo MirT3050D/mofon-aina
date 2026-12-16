@@ -154,13 +154,17 @@ class MeView(APIView):
         pref_dirty = []
         for field in (
             "pastor_persona",
+            "custom_pastor_style",
             "preferred_language",
             "reminder_time",
             "reminder_level",
             "onboarding_completed",
         ):
             if field in data:
-                setattr(prefs, field, data[field])
+                val = data[field]
+                if field == "custom_pastor_style" and isinstance(val, str):
+                    val = " ".join(val.split())[:280]
+                setattr(prefs, field, val)
                 pref_dirty.append(field)
         if pref_dirty:
             prefs.save(update_fields=pref_dirty)

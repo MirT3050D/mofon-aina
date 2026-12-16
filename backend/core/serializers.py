@@ -33,6 +33,7 @@ class UserPreferenceSerializer(serializers.ModelSerializer):
         model = UserPreference
         fields = [
             "pastor_persona",
+            "custom_pastor_style",
             "preferred_language",
             "reminder_time",
             "reminder_level",
@@ -88,6 +89,9 @@ class RegisterSerializer(serializers.Serializer):
     pastor_persona = serializers.ChoiceField(
         choices=UserPreference.Persona.choices, default=UserPreference.Persona.BRO
     )
+    custom_pastor_style = serializers.CharField(
+        max_length=280, required=False, allow_blank=True, default=""
+    )
     preferred_language = serializers.ChoiceField(
         choices=UserPreference.Language.choices, default=UserPreference.Language.MG
     )
@@ -122,6 +126,9 @@ class RegisterSerializer(serializers.Serializer):
     def create(self, validated_data):
         pref_fields = {
             "pastor_persona": validated_data.pop("pastor_persona"),
+            "custom_pastor_style": " ".join(
+                validated_data.pop("custom_pastor_style", "").split()
+            )[:280],
             "preferred_language": validated_data.pop("preferred_language"),
             "reminder_level": validated_data.pop("reminder_level"),
             "onboarding_completed": bool(validated_data.get("birth_date")),
@@ -152,6 +159,9 @@ class ProfileUpdateSerializer(serializers.Serializer):
     birth_date = serializers.DateField(required=False, allow_null=True)
     pastor_persona = serializers.ChoiceField(
         choices=UserPreference.Persona.choices, required=False
+    )
+    custom_pastor_style = serializers.CharField(
+        max_length=280, required=False, allow_blank=True
     )
     preferred_language = serializers.ChoiceField(
         choices=UserPreference.Language.choices, required=False

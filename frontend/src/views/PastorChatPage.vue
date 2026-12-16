@@ -14,6 +14,9 @@
                   {{ pastorStore.activeSession.mana.reference }}
                 </span>
               </div>
+              <p v-if="customStyleNote" class="custom-style-note">
+                “{{ customStyleNote }}”
+              </p>
             </div>
           </div>
 
@@ -151,6 +154,12 @@ const personaLabel = computed(() => {
   return 'Big Brother';
 });
 
+const customStyleNote = computed(() => {
+  const raw = (auth.user?.preferences.custom_pastor_style || '').trim();
+  if (!raw) return '';
+  return raw.length > 90 ? `${raw.slice(0, 87)}…` : raw;
+});
+
 const starterChips = computed(() => {
   const lang = auth.user?.preferences.preferred_language ?? 'mg';
   if (lang === 'fr') {
@@ -250,6 +259,14 @@ onMounted(async () => {
   align-items: center;
   gap: 10px;
   margin-top: 3px;
+}
+
+.custom-style-note {
+  margin: 5px 0 0;
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--text-muted);
+  max-width: 42ch;
 }
 
 .dialogue-stream {

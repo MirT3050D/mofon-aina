@@ -49,6 +49,7 @@ class UserPreference(models.Model):
     pastor_persona = models.CharField(
         max_length=20, choices=Persona.choices, default=Persona.BRO
     )
+    custom_pastor_style = models.CharField(max_length=280, blank=True, default="")
     preferred_language = models.CharField(
         max_length=5, choices=Language.choices, default=Language.MG
     )
