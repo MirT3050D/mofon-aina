@@ -330,7 +330,7 @@ def generate_pastor_reply(
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
                 temperature=0.7,
-                max_output_tokens=512,
+                max_output_tokens=1024,
             ),
         )
         if text:
@@ -541,7 +541,7 @@ def get_adapted_mana_explanation(
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     temperature=0.6,
-                    max_output_tokens=450,
+                    max_output_tokens=900,
                 ),
             )
         except Exception:

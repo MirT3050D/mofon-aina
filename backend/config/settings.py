@@ -274,8 +274,8 @@ MANA_SOURCE_URL = os.environ.get(
 MANA_ALLOWED_HOSTS = {"www.mana-isanandro.fr", "mana-isanandro.fr"}
 
 GCP_PROJECT_ID = os.environ.get("GCP_PROJECT_ID", "")
-GCP_LOCATION = os.environ.get("GCP_LOCATION", "us-central1")
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+GCP_LOCATION = os.environ.get("GCP_LOCATION", "global")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3-flash-preview")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 # "auto" tries Vertex AI first and falls back to GEMINI_API_KEY; "local" uses offline dev fallback
 PASTOR_AI_MODE = os.environ.get("PASTOR_AI_MODE", "local" if DEBUG else "auto")

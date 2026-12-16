@@ -25,7 +25,7 @@ GCP_PROJECT_ID="${GCP_PROJECT_ID:-${1:-}}"
 : "${GCP_PROJECT_ID:?Pass your GCP project ID as an argument (./deploy-gcp.sh guitar-coach-studio) or export GCP_PROJECT_ID=...}"
 VERTEX_PROJECT_ID="${VERTEX_PROJECT_ID:-${GCP_PROJECT_ID}}"
 GCP_REGION="${GCP_REGION:-europe-west1}"
-VERTEX_LOCATION="${VERTEX_LOCATION:-us-central1}"
+VERTEX_LOCATION="${VERTEX_LOCATION:-global}"
 SERVICE_NAME="${SERVICE_NAME:-mofon-aina}"
 REPO_NAME="${REPO_NAME:-mofon-aina}"
 SQL_INSTANCE="${SQL_INSTANCE:-mofon-aina-pg}"
@@ -160,7 +160,7 @@ gcloud run deploy "${SERVICE_NAME}" \
   --memory=512Mi \
   --cpu=1 \
   --add-cloudsql-instances="${CLOUD_SQL_CONNECTION_NAME}" \
-  --set-env-vars="DJANGO_DEBUG=false,CLOUD_SQL_CONNECTION_NAME=${CLOUD_SQL_CONNECTION_NAME},POSTGRES_DB=${DB_NAME},POSTGRES_USER=${DB_USER},GCP_PROJECT_ID=${VERTEX_PROJECT_ID},GCP_LOCATION=${VERTEX_LOCATION},GEMINI_MODEL=gemini-2.5-flash,PASTOR_AI_MODE=auto,MANA_SOURCE_URL=https://www.mana-isanandro.fr/mana-anio/" \
+  --set-env-vars="DJANGO_DEBUG=false,CLOUD_SQL_CONNECTION_NAME=${CLOUD_SQL_CONNECTION_NAME},POSTGRES_DB=${DB_NAME},POSTGRES_USER=${DB_USER},GCP_PROJECT_ID=${VERTEX_PROJECT_ID},GCP_LOCATION=${VERTEX_LOCATION},GEMINI_MODEL=gemini-3-flash-preview,PASTOR_AI_MODE=auto,MANA_SOURCE_URL=https://www.mana-isanandro.fr/mana-anio/" \
   --set-secrets="DJANGO_SECRET_KEY=mofon-django-secret-key:latest,POSTGRES_PASSWORD=mofon-db-password:latest,SCHEDULER_SECRET=mofon-scheduler-secret:latest${GEMINI_SECRET_ARG}"
 
 SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" \
