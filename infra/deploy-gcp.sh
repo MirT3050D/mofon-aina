@@ -23,6 +23,7 @@ export CLOUDSDK_CORE_DISABLE_PROMPTS=1
 
 GCP_PROJECT_ID="${GCP_PROJECT_ID:-${1:-}}"
 : "${GCP_PROJECT_ID:?Pass your GCP project ID as an argument (./deploy-gcp.sh guitar-coach-studio) or export GCP_PROJECT_ID=...}"
+VERTEX_PROJECT_ID="${VERTEX_PROJECT_ID:-${GCP_PROJECT_ID}}"
 GCP_REGION="${GCP_REGION:-europe-west1}"
 VERTEX_LOCATION="${VERTEX_LOCATION:-us-central1}"
 SERVICE_NAME="${SERVICE_NAME:-mofon-aina}"
@@ -116,12 +117,16 @@ echo "==> [4/8] Granting least-privilege IAM roles to Cloud Run runtime service 
 PROJECT_NUMBER="$(gcloud projects describe "${GCP_PROJECT_ID}" --format='value(projectNumber)')"
 RUN_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 
-for role in roles/cloudsql.client roles/secretmanager.secretAccessor roles/aiplatform.user; do
+for role in roles/cloudsql.client roles/secretmanager.secretAccessor; do
   gcloud projects add-iam-policy-binding "${GCP_PROJECT_ID}" \
     --member="serviceAccount:${RUN_SA}" \
     --role="${role}" \
     --quiet >/dev/null
 done
+gcloud projects add-iam-policy-binding "${VERTEX_PROJECT_ID}" \
+  --member="serviceAccount:${RUN_SA}" \
+  --role="roles/aiplatform.user" \
+  --quiet >/dev/null
 
 echo "==> [5/8] Ensuring Artifact Registry repository exists..."
 gcloud artifacts repositories describe "${REPO_NAME}" \
@@ -155,7 +160,7 @@ gcloud run deploy "${SERVICE_NAME}" \
   --memory=512Mi \
   --cpu=1 \
   --add-cloudsql-instances="${CLOUD_SQL_CONNECTION_NAME}" \
-  --set-env-vars="DJANGO_DEBUG=false,CLOUD_SQL_CONNECTION_NAME=${CLOUD_SQL_CONNECTION_NAME},POSTGRES_DB=${DB_NAME},POSTGRES_USER=${DB_USER},GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_LOCATION=${VERTEX_LOCATION},GEMINI_MODEL=gemini-2.5-flash,PASTOR_AI_MODE=auto,MANA_SOURCE_URL=https://www.mana-isanandro.fr/mana-anio/" \
+  --set-env-vars="DJANGO_DEBUG=false,CLOUD_SQL_CONNECTION_NAME=${CLOUD_SQL_CONNECTION_NAME},POSTGRES_DB=${DB_NAME},POSTGRES_USER=${DB_USER},GCP_PROJECT_ID=${VERTEX_PROJECT_ID},GCP_LOCATION=${VERTEX_LOCATION},GEMINI_MODEL=gemini-2.5-flash,PASTOR_AI_MODE=auto,MANA_SOURCE_URL=https://www.mana-isanandro.fr/mana-anio/" \
   --set-secrets="DJANGO_SECRET_KEY=mofon-django-secret-key:latest,POSTGRES_PASSWORD=mofon-db-password:latest,SCHEDULER_SECRET=mofon-scheduler-secret:latest${GEMINI_SECRET_ARG}"
 
 SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" \
