@@ -1,0 +1,38 @@
+# Python / Django
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+env/
+backend/db.sqlite3
+backend/staticfiles/
+backend/media/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node / Ionic / Capacitor
+node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/android/
+frontend/ios/
+*.local
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+jwt_secret.txt
+*.pem
+*.key
+service-account*.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
