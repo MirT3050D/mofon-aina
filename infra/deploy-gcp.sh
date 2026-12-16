@@ -64,6 +64,7 @@ echo "==> [3/8] Provisioning Cloud SQL PostgreSQL 16 (${SQL_INSTANCE})..."
 if ! gcloud sql instances describe "${SQL_INSTANCE}" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
   gcloud sql instances create "${SQL_INSTANCE}" \
     --database-version=POSTGRES_16 \
+    --edition=ENTERPRISE \
     --tier=db-f1-micro \
     --region="${GCP_REGION}" \
     --storage-type=SSD \
