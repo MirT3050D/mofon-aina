@@ -69,18 +69,15 @@ def validate_source_url(url: str) -> str:
 def _parse_mana_api_container(soup: BeautifulSoup, source_url: str) -> ScrapedMana | None:
     """Parse the live mana-isanandro.fr/mana-anio/ block delimited by _manaapi_ / _manaapifin_."""
     target_div = None
-    for div in soup.select("div.et_pb_text_inner, div.entry-content, article"):
-        txt = div.get_text(" ")
-        if "_manaapi_" in txt and "_manaapifin_" in txt:
-            target_div = div
-            # Prefer the innermost container that has both markers
-            inner = div.find(
-                lambda tag: tag.name == "div"
-                and "_manaapi_" in tag.get_text(" ")
-                and "_manaapifin_" in tag.get_text(" ")
-            )
-            if inner is not None:
-                target_div = inner
+    # Prefer the smallest/innermost text container matching both _manaapi_ and _manaapifin_
+    for selector in ("div.et_pb_text_inner", "div.entry-content", "article"):
+        candidates = [
+            el
+            for el in soup.select(selector)
+            if "_manaapi_" in el.get_text(" ") and "_manaapifin_" in el.get_text(" ")
+        ]
+        if candidates:
+            target_div = min(candidates, key=lambda el: len(el.get_text(" ")))
             break
 
     if target_div is None:
@@ -97,13 +94,22 @@ def _parse_mana_api_container(soup: BeautifulSoup, source_url: str) -> ScrapedMa
     reference = re.sub(r"\s+(F\.\s*\d+)\b", r" · \1", raw_ref).strip()
 
     paragraphs: list[str] = []
-    for p in target_div.find_all("p"):
-        text = normalize_whitespace(p.get_text(" "))
-        if not text or text in {"_manaapi_", "_manaapifin_"}:
+    started = False
+    for el in target_div.find_all(["span", "p"]):
+        raw_txt = normalize_whitespace(el.get_text(" "))
+        if "_manaapi_" in raw_txt:
+            started = True
+            if el.name == "span":
+                continue
+        if "_manaapifin_" in raw_txt or "_vakitenyapi_" in raw_txt:
+            break
+        if el.name != "p":
             continue
-        text = text.replace("_manaapi_", "").replace("_manaapifin_", "").strip()
-        if text:
-            paragraphs.append(text)
+        if not started and paragraphs:
+            continue
+        cleaned = raw_txt.replace("_manaapi_", "").replace("_manaapifin_", "").strip()
+        if cleaned:
+            paragraphs.append(cleaned)
 
     if not reference or not paragraphs:
         return None

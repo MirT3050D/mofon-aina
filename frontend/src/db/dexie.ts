@@ -53,6 +53,12 @@ export const db = new MofonAinaDB();
 export async function cacheDailyManaList(items: DailyMana[]): Promise<void> {
   if (!items.length) return;
   await db.transaction('rw', db.dailyMana, db.gameVerses, async () => {
+    for (const item of items) {
+      const existingByDate = await db.dailyMana.where('date').equals(item.date).first();
+      if (existingByDate && existingByDate.id !== item.id) {
+        await db.dailyMana.delete(existingByDate.id);
+      }
+    }
     await db.dailyMana.bulkPut(items);
     await db.gameVerses.bulkPut(
       items.map((m) => ({
