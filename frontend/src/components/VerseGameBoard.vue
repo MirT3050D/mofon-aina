@@ -7,26 +7,28 @@
 
     <!-- Verse display with tactile underlined blanks -->
     <p class="verse-display serif-display reading-measure">
-      <template v-for="token in puzzle.tokens" :key="token.index">
-        <span>{{ token.leadingPunct }}</span>
-        <button
-          v-if="token.isBlank && puzzle.level === 2"
-          type="button"
-          class="tactile-blank tile-slot"
-          :class="{ filled: Boolean(filledByToken[token.index]), correct: solved }"
-          @click="removeTile(token.index)"
-        >
-          {{ filledByToken[token.index] || '______' }}
-        </button>
-        <span
-          v-else-if="token.isBlank"
-          class="tactile-blank"
-          :class="{ filled: Boolean(filledByToken[token.index]), correct: solved }"
-        >
-          {{ filledByToken[token.index] || '______' }}
-        </span>
-        <span v-else>{{ token.clean }}</span>
-        <span>{{ token.trailingPunct }} </span>
+      <template v-for="(token, idx) in puzzle.tokens" :key="token.index">
+        <span class="verse-token">
+          <template v-if="token.leadingPunct">{{ token.leadingPunct }}</template>
+          <button
+            v-if="token.isBlank && puzzle.level === 2"
+            type="button"
+            class="tactile-blank tile-slot"
+            :class="{ filled: Boolean(filledByToken[token.index]), correct: solved }"
+            @click="removeTile(token.index)"
+          >
+            {{ filledByToken[token.index] || '______' }}
+          </button>
+          <span
+            v-else-if="token.isBlank"
+            class="tactile-blank"
+            :class="{ filled: Boolean(filledByToken[token.index]), correct: solved }"
+          >
+            {{ filledByToken[token.index] || '______' }}
+          </span>
+          <template v-else>{{ token.clean }}</template>
+          <template v-if="token.trailingPunct">{{ token.trailingPunct }}</template>
+        </span><template v-if="idx < puzzle.tokens.length - 1">{{ ' ' }}</template>
       </template>
     </p>
 
@@ -274,6 +276,11 @@ function checkLevel3() {
   font-size: 1.25rem;
   line-height: 1.9;
   color: var(--text-primary);
+  word-spacing: 0.04em;
+}
+
+.verse-token {
+  white-space: nowrap;
 }
 
 .tactile-blank {
