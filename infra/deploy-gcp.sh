@@ -1,3 +1,4 @@
+
 #!/usr/bin/env bash
 # End-to-end GCP deployment for Mofon'Aina:
 #   - Dedicated personal GCP project (optional auto-create)
@@ -40,6 +41,8 @@ gcloud services enable \
   cloudscheduler.googleapis.com \
   secretmanager.googleapis.com \
   aiplatform.googleapis.com \
+  generativelanguage.googleapis.com \
+  apikeys.googleapis.com \
   --project="${GCP_PROJECT_ID}"
 
 ensure_secret() {
@@ -57,6 +60,22 @@ echo "==> [2/8] Ensuring Secret Manager secrets exist..."
 ensure_secret "mofon-django-secret-key"
 ensure_secret "mofon-db-password"
 ensure_secret "mofon-scheduler-secret"
+
+if ! gcloud secrets describe "mofon-gemini-api-key" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
+  echo "    Creating restricted Gemini API key in Secret Manager (mofon-gemini-api-key)..."
+  KEY_NAME="$(gcloud services api-keys create \
+    --display-name="mofon-aina-gemini-key" \
+    --api-target=service=generativelanguage.googleapis.com \
+    --project="${GCP_PROJECT_ID}" \
+    --format='value(response.name)' 2>/dev/null || true)"
+  if [ -n "${KEY_NAME}" ]; then
+    GEMINI_KEY_VALUE="$(gcloud services api-keys get-key-string "${KEY_NAME}" --project="${GCP_PROJECT_ID}" --format='value(keyString)')"
+    printf '%s' "${GEMINI_KEY_VALUE}" | gcloud secrets create "mofon-gemini-api-key" \
+      --replication-policy="automatic" \
+      --data-file=- \
+      --project="${GCP_PROJECT_ID}"
+  fi
+fi
 
 DB_PASSWORD="$(gcloud secrets versions access latest --secret=mofon-db-password --project="${GCP_PROJECT_ID}")"
 
@@ -119,6 +138,11 @@ gcloud builds submit . \
   --substitutions="_IMAGE_URI=${IMAGE_URI}" \
   --project="${GCP_PROJECT_ID}"
 
+GEMINI_SECRET_ARG=""
+if gcloud secrets describe "mofon-gemini-api-key" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
+  GEMINI_SECRET_ARG=",GEMINI_API_KEY=mofon-gemini-api-key:latest"
+fi
+
 echo "==> [7/8] Deploying all-in-one service to Cloud Run (scales to zero)..."
 gcloud run deploy "${SERVICE_NAME}" \
   --image="${IMAGE_URI}" \
@@ -131,8 +155,8 @@ gcloud run deploy "${SERVICE_NAME}" \
   --memory=512Mi \
   --cpu=1 \
   --add-cloudsql-instances="${CLOUD_SQL_CONNECTION_NAME}" \
-  --set-env-vars="DJANGO_DEBUG=false,CLOUD_SQL_CONNECTION_NAME=${CLOUD_SQL_CONNECTION_NAME},POSTGRES_DB=${DB_NAME},POSTGRES_USER=${DB_USER},GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_LOCATION=${VERTEX_LOCATION},GEMINI_MODEL=gemini-2.5-flash,PASTOR_AI_MODE=vertex,MANA_SOURCE_URL=https://www.mana-isanandro.fr/mana-anio/" \
-  --set-secrets="DJANGO_SECRET_KEY=mofon-django-secret-key:latest,POSTGRES_PASSWORD=mofon-db-password:latest,SCHEDULER_SECRET=mofon-scheduler-secret:latest"
+  --set-env-vars="DJANGO_DEBUG=false,CLOUD_SQL_CONNECTION_NAME=${CLOUD_SQL_CONNECTION_NAME},POSTGRES_DB=${DB_NAME},POSTGRES_USER=${DB_USER},GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_LOCATION=${VERTEX_LOCATION},GEMINI_MODEL=gemini-2.5-flash,PASTOR_AI_MODE=auto,MANA_SOURCE_URL=https://www.mana-isanandro.fr/mana-anio/" \
+  --set-secrets="DJANGO_SECRET_KEY=mofon-django-secret-key:latest,POSTGRES_PASSWORD=mofon-db-password:latest,SCHEDULER_SECRET=mofon-scheduler-secret:latest${GEMINI_SECRET_ARG}"
 
 SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" \
   --region="${GCP_REGION}" \

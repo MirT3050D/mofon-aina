@@ -5,7 +5,7 @@
         <!-- Header: Persona badge + Finish & Save Card -->
         <header class="pastor-header">
           <div class="pastor-identity">
-            <span class="monogram serif-display" aria-hidden="true">P</span>
+            <span class="monogram serif-display" aria-hidden="true">{{ pastorInitial }}</span>
             <div>
               <span class="micro-label">{{ t.pastor.dialogueHeading }}</span>
               <div class="persona-row">
@@ -54,7 +54,11 @@
           >
             <template v-if="msg.role === 'model'">
               <div class="turn-meta">
-                <span class="serif-initial serif-display">P</span>
+                <span
+                  class="serif-initial serif-display"
+                  :data-initial="pastorInitial"
+                  aria-hidden="true"
+                />
                 <span class="micro-label">{{ t.common.pastor }} · {{ personaLabel }}</span>
               </div>
               <p
@@ -153,6 +157,10 @@ const personaLabel = computed(() => {
   const persona = auth.user?.preferences.pastor_persona ?? 'BRO';
   return t.value.personas[persona].short;
 });
+
+const pastorInitial = computed(() =>
+  t.value.common.pastor.charAt(0).toUpperCase()
+);
 
 const customStyleNote = computed(() => {
   const raw = (auth.user?.preferences.custom_pastor_style || '').trim();
@@ -279,6 +287,11 @@ onMounted(async () => {
   font-size: 1rem;
   font-weight: 600;
   color: var(--accent-primary);
+  user-select: none;
+}
+
+.serif-initial::before {
+  content: attr(data-initial);
 }
 
 .pastor-prose {

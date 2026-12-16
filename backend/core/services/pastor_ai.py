@@ -161,16 +161,56 @@ def build_system_instruction(
     return "\n\n".join(sections)
 
 
-def _get_vertex_client():
+def _iter_genai_clients():
+    """Yield configured google-genai clients in priority order (Vertex AI, then Gemini API key)."""
     from google import genai
 
-    if not settings.GCP_PROJECT_ID:
-        raise RuntimeError("GCP_PROJECT_ID must be configured for Vertex AI mode.")
-    return genai.Client(
-        vertexai=True,
-        project=settings.GCP_PROJECT_ID,
-        location=settings.GCP_LOCATION,
-    )
+    mode = getattr(settings, "PASTOR_AI_MODE", "local")
+    api_key = getattr(settings, "GEMINI_API_KEY", "").strip()
+
+    if mode == "gemini_api":
+        if api_key:
+            yield genai.Client(api_key=api_key)
+        return
+
+    if mode in ("vertex", "auto") and settings.GCP_PROJECT_ID:
+        yield genai.Client(
+            vertexai=True,
+            project=settings.GCP_PROJECT_ID,
+            location=settings.GCP_LOCATION,
+        )
+
+    if mode == "auto" and api_key:
+        yield genai.Client(api_key=api_key)
+
+
+def _generate_with_gemini(contents, config) -> str:
+    """Execute generate_content across configured clients and Flash model fallbacks."""
+    if getattr(settings, "PASTOR_AI_MODE", "local") == "local":
+        return ""
+
+    primary = getattr(settings, "GEMINI_MODEL", "gemini-2.5-flash")
+    models: list[str] = []
+    for candidate in (primary, "gemini-2.5-flash", "gemini-2.0-flash"):
+        if candidate and candidate not in models:
+            models.append(candidate)
+
+    for client in _iter_genai_clients():
+        for model_name in models:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=config,
+                )
+                text = (response.text or "").strip()
+                if text:
+                    return text
+            except Exception as exc:
+                logger.warning(
+                    "Gemini call failed (model=%s): %s", model_name, str(exc)[:240]
+                )
+    return ""
 
 
 def _local_pastor_reply(
@@ -259,13 +299,12 @@ def generate_pastor_reply(
         recent_sessions=recent_sessions,
     )
 
-    if getattr(settings, "PASTOR_AI_MODE", "local") != "vertex" or not settings.GCP_PROJECT_ID:
+    if getattr(settings, "PASTOR_AI_MODE", "local") == "local":
         return _local_pastor_reply(session, preferences, recent_sessions, user_message)
 
     try:
         from google.genai import types
 
-        client = _get_vertex_client()
         contents = []
         for msg in session.messages.all():
             contents.append(
@@ -286,8 +325,7 @@ def generate_pastor_reply(
                 )
             )
 
-        response = client.models.generate_content(
-            model=settings.GEMINI_MODEL,
+        text = _generate_with_gemini(
             contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
@@ -295,11 +333,10 @@ def generate_pastor_reply(
                 max_output_tokens=512,
             ),
         )
-        text = (response.text or "").strip()
         if text:
             return text
     except Exception:
-        logger.exception("Vertex AI pastor generation failed; falling back to local mode.")
+        logger.exception("Pastor AI generation failed; falling back to local mode.")
 
     return _local_pastor_reply(session, preferences, recent_sessions, user_message)
 
@@ -370,132 +407,12 @@ def generate_summary_card(session: MeditationSession) -> dict[str, str]:
     preferences, _ = UserPreference.objects.get_or_create(user=user)
     lang_label = LANGUAGE_LABELS.get(preferences.preferred_language, "Malagasy")
 
-    if getattr(settings, "PASTOR_AI_MODE", "local") != "vertex" or not settings.GCP_PROJECT_ID:
+    if getattr(settings, "PASTOR_AI_MODE", "local") == "local":
         return _local_summary_card(session, preferences)
-
-
-def _local_adapted_explanation(
-    mana: DailyMana, age_tier: str, language: str
-) -> str:
-    """Offline/dev fallback adapting a stock Mana devotional for Kids or Teens."""
-    ref = mana.reference
-    if age_tier == "KID":
-        if language == UserPreference.Language.MG:
-            return (
-                f"Miarahaba anao ry namana kely! Andeha hojerentsika tsotra ny tian'ny {ref} "
-                f"holazaina amintsika anio.\n\n"
-                f"Tia antsika fatratra Andriamanitra ary eo akaikintsika foana Izy — ao an-trano, "
-                f"any am-pianarana, ary rehefa milalao miaraka amin'ny namana. Tsy mila matahotra "
-                f"ianao anio satria mitantana sy miaro anao toy ny ray aman-dreny be fitiavana Izy."
-            )
-        if language == UserPreference.Language.FR:
-            return (
-                f"Coucou ! Découvrons ensemble tout simplement ce que Dieu nous dit dans {ref} aujourd'hui.\n\n"
-                f"Dieu t'aime énormément et marche à côté de toi à la maison, à l'école et avec tes amis. "
-                f"Même quand une journée semble un peu difficile, tu peux lui parler dans une petite prière "
-                f"et lui faire confiance : il veille sur toi."
-            )
-        return (
-            f"Hey friend! Let's look at what {ref} means for your day in simple words.\n\n"
-            f"God loves you deeply and stays right beside you at home, at school, and with your friends. "
-            f"Whenever something feels big or tricky today, you can tell Him in a quick prayer and trust "
-            f"that He is taking care of you."
-        )
-
-    # TEEN (13-17)
-    if language == UserPreference.Language.MG:
-        return (
-            f"Matetika amin'ny fiainan'ny tanora no misy tsindry avy amin'ny namana, "
-            f"ny fianarana, na ny fanontaniana momba ny hoavy. Miresaka mivantana amin'izany ny {ref}.\n\n"
-            f"Tsy miandry anao ho lavorary Andriamanitra vao hitia na hitantana anao. "
-            f"Anio, na inona na inona zavatra mampanahy anao, dia afaka matoky Azy ianao fa "
-            f"manome fahendrena sy fiadanana ao am-ponao Izy amin'ny safidy tsirairay ataonao."
-        )
-    if language == UserPreference.Language.FR:
-        return (
-            f"Entre les cours, l'avenir et ce que pensent les autres, il est facile de se sentir sous pression. "
-            f"Dans {ref}, Dieu vient justement répondre à ce que tu traverses en ce moment.\n\n"
-            f"Tu n'as pas besoin d'avoir toutes les réponses ni de jouer un rôle devant Dieu. "
-            f"Fais-lui confiance aujourd'hui dans tes choix concrets : sa parole reste un repère solide "
-            f"quand tout autour bouge vite."
-        )
-    return (
-        f"Between school pressure, friendships, and figuring out your future, it's easy to feel stretched thin. "
-        f"{ref} speaks straight into that real-life space without sugarcoating it.\n\n"
-        f"God doesn't ask you to pretend you have it all together. Bring what's actually on your mind to Him today—"
-        f"He meets you right there with steady peace and clear direction for your next step."
-    )
-
-
-def get_adapted_mana_explanation(
-    mana: DailyMana,
-    age_tier: str,
-    language: str,
-    generate_if_missing: bool = True,
-) -> tuple[str, bool]:
-    """Return an age-appropriate devotional explanation for KID/TEEN, cached per day.
-
-    Returns (explanation_text, is_adapted).
-    """
-    if age_tier not in ("KID", "TEEN"):
-        return mana.mana_explanation, False
-
-    cache = dict(mana.adapted_explanations or {})
-    cache_key = f"{age_tier}:{language}"
-    cached_text = cache.get(cache_key)
-    if isinstance(cached_text, str) and cached_text.strip():
-        return cached_text.strip(), True
-
-    if not generate_if_missing:
-        return _local_adapted_explanation(mana, age_tier, language), True
-
-    lang_label = LANGUAGE_LABELS.get(language, "Malagasy")
-    tier_instructions = (
-        "a child aged 7 to 12 (KID): use simple, warm, joyful words, short sentences, "
-        "and everyday examples from family, school, and friendship. Avoid heavy theological jargon."
-        if age_tier == "KID"
-        else "a teenager aged 13 to 17 (TEEN): use authentic, respectful, zero-cringe language "
-        "connecting the devotional to identity, school stress, friendships, and real daily faith."
-    )
-
-    adapted_text = ""
-    if getattr(settings, "PASTOR_AI_MODE", "local") == "vertex" and settings.GCP_PROJECT_ID:
-        try:
-            from google.genai import types
-
-            client = _get_vertex_client()
-            prompt = (
-                f"Rewrite today's Mana Isan'andro devotional explanation faithfully for {tier_instructions}\n"
-                f"Write 2 to 3 concise, clear paragraphs in {lang_label}.\n"
-                f"Keep the exact biblical meaning of the passage without adding unrelated ideas.\n\n"
-                f"Scripture Reference: {mana.reference}\n"
-                f"Verse: {mana.verse_text}\n"
-                f"Original Adult Devotional:\n{mana.mana_explanation}"
-            )
-            response = client.models.generate_content(
-                model=settings.GEMINI_MODEL,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0.6,
-                    max_output_tokens=450,
-                ),
-            )
-            adapted_text = (response.text or "").strip()
-        except Exception:
-            logger.exception("Vertex AI devotional adaptation failed; using local age adapter.")
-
-    if not adapted_text:
-        adapted_text = _local_adapted_explanation(mana, age_tier, language)
-
-    cache[cache_key] = adapted_text
-    mana.adapted_explanations = cache
-    mana.save(update_fields=["adapted_explanations"])
-    return adapted_text, True
 
     try:
         from google.genai import types
 
-        client = _get_vertex_client()
         transcript = "\n".join(
             f"{msg.role.upper()}: {msg.content}" for msg in session.messages.all()
         )
@@ -505,8 +422,7 @@ def get_adapted_mana_explanation(
             f"Verse: {session.mana.verse_text}\n\n"
             f"Conversation:\n{transcript}"
         )
-        response = client.models.generate_content(
-            model=settings.GEMINI_MODEL,
+        raw_json = _generate_with_gemini(
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -514,12 +430,12 @@ def get_adapted_mana_explanation(
                 temperature=0.4,
             ),
         )
-        parsed = json.loads(response.text or "{}")
+        parsed = json.loads(raw_json or "{}")
         required = ("title", "core_lesson", "action_step", "prayer")
         if all(isinstance(parsed.get(k), str) and parsed[k].strip() for k in required):
             return {k: parsed[k].strip() for k in required}
     except Exception:
-        logger.exception("Vertex AI summary card generation failed; falling back to local card.")
+        logger.exception("Summary card generation failed; falling back to local card.")
 
     return _local_summary_card(session, preferences)
 
@@ -609,11 +525,10 @@ def get_adapted_mana_explanation(
     )
 
     adapted_text = ""
-    if getattr(settings, "PASTOR_AI_MODE", "local") == "vertex" and settings.GCP_PROJECT_ID:
+    if getattr(settings, "PASTOR_AI_MODE", "local") != "local":
         try:
             from google.genai import types
 
-            client = _get_vertex_client()
             prompt = (
                 f"Rewrite today's Mana Isan'andro devotional explanation faithfully for {tier_instructions}\n"
                 f"Write 2 to 3 concise, clear paragraphs in {lang_label}.\n"
@@ -622,17 +537,15 @@ def get_adapted_mana_explanation(
                 f"Verse: {mana.verse_text}\n"
                 f"Original Adult Devotional:\n{mana.mana_explanation}"
             )
-            response = client.models.generate_content(
-                model=settings.GEMINI_MODEL,
+            adapted_text = _generate_with_gemini(
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     temperature=0.6,
                     max_output_tokens=450,
                 ),
             )
-            adapted_text = (response.text or "").strip()
         except Exception:
-            logger.exception("Vertex AI devotional adaptation failed; using local age adapter.")
+            logger.exception("Devotional adaptation failed; using local age adapter.")
 
     if not adapted_text:
         adapted_text = _local_adapted_explanation(mana, age_tier, language)
