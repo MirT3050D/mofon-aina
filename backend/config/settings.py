@@ -174,13 +174,19 @@ if FRONTEND_DIST_DIR.is_dir():
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Hardened session & CSRF cookies (finite lifetime, HttpOnly, SameSite, Secure in prod)
+# In production over HTTPS, SameSite=None + Secure + __Host- allows both same-origin web
+# and Capacitor Android/iOS native WebViews (https://localhost -> https://*.run.app).
 SESSION_COOKIE_HTTPONLY = True
-SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SAMESITE = os.environ.get(
+    "SESSION_COOKIE_SAMESITE", "None" if not DEBUG else "Lax"
+)
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 7  # 7 days (finite session expiration)
 SESSION_SAVE_EVERY_REQUEST = False
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
-CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = os.environ.get(
+    "CSRF_COOKIE_SAMESITE", "None" if not DEBUG else "Lax"
+)
 CSRF_COOKIE_HTTPONLY = False  # Required so SPA reads CSRF token cookie for X-CSRFToken header
 SESSION_COOKIE_PATH = "/"
 CSRF_COOKIE_PATH = "/"
@@ -215,6 +221,9 @@ CORS_ALLOWED_ORIGINS = [
 for _origin in APP_ORIGINS:
     if _origin not in CORS_ALLOWED_ORIGINS:
         CORS_ALLOWED_ORIGINS.append(_origin)
+for _cap_origin in ("https://localhost", "capacitor://localhost"):
+    if _cap_origin not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(_cap_origin)
 CORS_ALLOW_METHODS = ["GET", "POST", "PATCH", "OPTIONS"]
 
 CSRF_TRUSTED_ORIGINS = [
@@ -228,6 +237,9 @@ CSRF_TRUSTED_ORIGINS = [
 for _origin in APP_ORIGINS:
     if _origin not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(_origin)
+for _cap_origin in ("https://localhost", "capacitor://localhost"):
+    if _cap_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_cap_origin)
 
 # Django REST Framework: cookie-based SessionAuthentication + global rate limits
 REST_FRAMEWORK = {

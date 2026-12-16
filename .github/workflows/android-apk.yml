@@ -1,0 +1,54 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Backend API base URL for the APK'
+        required: true
+        default: 'https://mofon-aina-5cepni6fpa-ew.a.run.app/api'
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install frontend dependencies & build mobile bundle
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: ${{ github.event.inputs.api_base_url || 'https://mofon-aina-5cepni6fpa-ew.a.run.app/api' }}
+          CAPACITOR_TELEMETRY: 'false'
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Build Debug APK with Gradle
+        working-directory: frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload Mofon'Aina Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mofon-aina-debug-apk
+          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30

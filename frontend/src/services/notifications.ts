@@ -88,3 +88,15 @@ export async function scheduleDisciplineReminder(
     ).padStart(2, '0')}.`,
   };
 }
+
+export async function bindNotificationListeners(
+  onTriggerFocusLock: () => void
+): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  await LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
+    const extra = event.notification?.extra as { triggerFocusLock?: boolean } | undefined;
+    if (extra?.triggerFocusLock) {
+      onTriggerFocusLock();
+    }
+  });
+}

@@ -17,7 +17,6 @@ htmlcov/
 node_modules/
 frontend/dist/
 frontend/.vite/
-frontend/android/
 frontend/ios/
 *.local
 
