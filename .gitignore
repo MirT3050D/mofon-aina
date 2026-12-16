@@ -29,6 +29,8 @@ jwt_secret.txt
 *.pem
 *.key
 service-account*.json
+test.py
+backend/core/tests/test_mofon_aina.py
 
 # OS / Editor
 .DS_Store
