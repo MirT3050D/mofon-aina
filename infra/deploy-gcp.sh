@@ -8,13 +8,20 @@
 #   - Cloud Scheduler (04:00 EAT daily + 05:00-09:00 EAT hourly retry)
 #
 # Usage:
-#   export GCP_PROJECT_ID="mofon-aina-prod-01"   # Your dedicated personal project ID
-#   export GCP_REGION="europe-west1"             # Cloud Run + Cloud SQL region
-#   export VERTEX_LOCATION="us-central1"         # Vertex AI region
+#   ./infra/deploy-gcp.sh guitar-coach-studio
+#   # or:
+#   export GCP_PROJECT_ID="guitar-coach-studio"
 #   ./infra/deploy-gcp.sh
 set -euo pipefail
 
-: "${GCP_PROJECT_ID:?Set GCP_PROJECT_ID to your dedicated personal GCP project ID}"
+# Always run from the monorepo root (even if invoked from inside infra/)
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${REPO_ROOT}"
+
+export CLOUDSDK_CORE_DISABLE_PROMPTS=1
+
+GCP_PROJECT_ID="${GCP_PROJECT_ID:-${1:-}}"
+: "${GCP_PROJECT_ID:?Pass your GCP project ID as an argument (./deploy-gcp.sh guitar-coach-studio) or export GCP_PROJECT_ID=...}"
 GCP_REGION="${GCP_REGION:-europe-west1}"
 VERTEX_LOCATION="${VERTEX_LOCATION:-us-central1}"
 SERVICE_NAME="${SERVICE_NAME:-mofon-aina}"
