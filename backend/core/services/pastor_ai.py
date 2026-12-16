@@ -330,7 +330,8 @@ def generate_pastor_reply(
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
                 temperature=0.7,
-                max_output_tokens=1024,
+                max_output_tokens=2048,
+                thinking_config=types.ThinkingConfig(thinking_budget=256),
             ),
         )
         if text:
@@ -428,6 +429,8 @@ def generate_summary_card(session: MeditationSession) -> dict[str, str]:
                 response_mime_type="application/json",
                 response_schema=SUMMARY_CARD_SCHEMA,
                 temperature=0.4,
+                max_output_tokens=1536,
+                thinking_config=types.ThinkingConfig(thinking_budget=256),
             ),
         )
         parsed = json.loads(raw_json or "{}")
@@ -541,7 +544,8 @@ def get_adapted_mana_explanation(
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     temperature=0.6,
-                    max_output_tokens=900,
+                    max_output_tokens=1536,
+                    thinking_config=types.ThinkingConfig(thinking_budget=256),
                 ),
             )
         except Exception:
