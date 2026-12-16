@@ -1,0 +1,353 @@
+<template>
+  <ion-page>
+    <ion-content :fullscreen="true">
+      <main class="editorial-container">
+        <!-- Minimal date stamp + Streak Badge + Theme & Settings -->
+        <header class="today-header">
+          <div>
+            <span class="micro-label">Mana Isan'andro</span>
+            <p class="date-stamp">{{ formattedDate }}</p>
+          </div>
+
+          <div class="header-actions">
+            <span class="pill-sage" :title="`${graceDays} Grace Day(s) available`">
+              <Flame :size="14" :stroke-width="1.75" />
+              {{ streakCount }} {{ streakCount === 1 ? 'Day' : 'Days' }}
+              <span v-if="graceDays > 0" class="grace-dot" aria-label="Grace Day available" />
+            </span>
+
+            <button
+              type="button"
+              class="icon-btn"
+              :aria-label="auth.theme === 'daylight' ? 'Switch to Candlelight mode' : 'Switch to Parchment mode'"
+              @click="auth.toggleTheme()"
+            >
+              <Moon v-if="auth.theme === 'daylight'" :size="18" :stroke-width="1.6" />
+              <Sun v-else :size="18" :stroke-width="1.6" />
+            </button>
+
+            <button
+              type="button"
+              class="icon-btn"
+              aria-label="Preferences"
+              @click="openSettings"
+            >
+              <SlidersHorizontal :size="18" :stroke-width="1.6" />
+            </button>
+          </div>
+        </header>
+
+        <hr class="hairline-divider" />
+
+        <div v-if="!manaStore.isOnline" class="status-banner">
+          Reading offline from your local parchment archive.
+        </div>
+
+        <div v-if="manaStore.errorMessage" class="status-banner">
+          {{ manaStore.errorMessage }}
+        </div>
+
+        <article v-if="manaStore.todayMana" class="devotional-article">
+          <ScriptureHero
+            :reference="manaStore.todayMana.reference"
+            :verse-text="manaStore.todayMana.verse_text"
+          />
+
+          <section class="devotional-body reading-measure">
+            <p
+              v-for="(paragraph, idx) in explanationParagraphs"
+              :key="idx"
+              class="body-paragraph"
+            >
+              {{ paragraph }}
+            </p>
+          </section>
+
+          <footer class="today-footer">
+            <button type="button" class="btn-primary full-cta" @click="goToPastor">
+              Open Conversation with Pastor
+              <ArrowRight :size="17" :stroke-width="1.75" />
+            </button>
+          </footer>
+        </article>
+
+        <div v-else-if="manaStore.loading" class="surface-card empty-state">
+          <p class="serif-display">Preparing today's Mana…</p>
+        </div>
+
+        <div v-else class="surface-card empty-state">
+          <p class="serif-display">Today's Mana Isan'andro has not arrived yet.</p>
+          <button type="button" class="btn-ghost" @click="manaStore.loadTodayMana()">
+            Check Again
+          </button>
+        </div>
+      </main>
+
+      <!-- Settings & Preferences Sheet -->
+      <ion-modal :is-open="settingsOpen" @didDismiss="settingsOpen = false">
+        <ion-content>
+          <div class="editorial-container settings-sheet">
+            <header class="sheet-header">
+              <div>
+                <span class="micro-label">Journal Preferences</span>
+                <h2 class="serif-display sheet-title">
+                  {{ auth.user?.first_name || auth.user?.username }}
+                </h2>
+              </div>
+              <button type="button" class="btn-ghost" @click="settingsOpen = false">
+                Close
+              </button>
+            </header>
+
+            <div v-if="settingsNotice" class="status-banner sage">
+              {{ settingsNotice }}
+            </div>
+
+            <form class="surface-card form-stack" @submit.prevent="saveSettings">
+              <label class="field-group">
+                <span class="micro-label">Pastor Persona</span>
+                <select v-model="prefForm.pastor_persona" class="form-input">
+                  <option value="BRO">Big Brother / Friend</option>
+                  <option value="SHEPHERD">Warm Shepherd</option>
+                  <option value="COACH">Direct Study Coach</option>
+                </select>
+              </label>
+
+              <label class="field-group">
+                <span class="micro-label">Preferred Language</span>
+                <select v-model="prefForm.preferred_language" class="form-input">
+                  <option value="mg">Malagasy</option>
+                  <option value="fr">Français</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
+
+              <label class="field-group">
+                <span class="micro-label">Daily Reminder Time</span>
+                <input v-model="prefForm.reminder_time" type="time" class="form-input" />
+              </label>
+
+              <label class="field-group">
+                <span class="micro-label">Discipline Reminder Level</span>
+                <select v-model.number="prefForm.reminder_level" class="form-input">
+                  <option :value="1">Level 1 — Gentle Notification</option>
+                  <option :value="2">Level 2 — Persistent Alarm</option>
+                  <option :value="3">Level 3 — In-App Focus Lock</option>
+                </select>
+              </label>
+
+              <button type="submit" class="btn-primary">Save Preferences</button>
+            </form>
+
+            <div class="settings-footer-actions">
+              <button type="button" class="btn-ghost" @click="previewFocusLock">
+                Test Quiet Time Focus Lock
+              </button>
+              <button type="button" class="btn-ghost" @click="auth.logout()">
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </ion-content>
+      </ion-modal>
+    </ion-content>
+  </ion-page>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { IonContent, IonModal, IonPage } from '@ionic/vue';
+import { ArrowRight, Flame, Moon, SlidersHorizontal, Sun } from 'lucide-vue-next';
+import ScriptureHero from '@/components/ScriptureHero.vue';
+import { useAuthStore } from '@/stores/useAuthStore';
+import { useManaStore } from '@/stores/useManaStore';
+import type { PastorPersona, PreferredLanguage, ReminderLevel } from '@/types/models';
+
+const router = useRouter();
+const auth = useAuthStore();
+const manaStore = useManaStore();
+
+const settingsOpen = ref(false);
+const settingsNotice = ref('');
+
+const prefForm = reactive<{
+  pastor_persona: PastorPersona;
+  preferred_language: PreferredLanguage;
+  reminder_time: string;
+  reminder_level: ReminderLevel;
+}>({
+  pastor_persona: 'BRO',
+  preferred_language: 'mg',
+  reminder_time: '07:00',
+  reminder_level: 1,
+});
+
+const streakCount = computed(() => auth.user?.preferences.streak_count ?? 0);
+const graceDays = computed(() => auth.user?.preferences.grace_days_available ?? 0);
+
+const formattedDate = computed(() => {
+  const iso = manaStore.todayMana?.date || new Date().toISOString().slice(0, 10);
+  const parsed = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return parsed.toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+});
+
+const explanationParagraphs = computed(() => {
+  const raw = manaStore.todayMana?.mana_explanation || '';
+  return raw
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+});
+
+onMounted(() => {
+  void manaStore.loadTodayMana();
+});
+
+function openSettings() {
+  if (auth.user) {
+    prefForm.pastor_persona = auth.user.preferences.pastor_persona;
+    prefForm.preferred_language = auth.user.preferences.preferred_language;
+    prefForm.reminder_time = auth.user.preferences.reminder_time.slice(0, 5);
+    prefForm.reminder_level = auth.user.preferences.reminder_level;
+  }
+  settingsNotice.value = '';
+  settingsOpen.value = true;
+}
+
+async function saveSettings() {
+  try {
+    await auth.updatePreferences({
+      pastor_persona: prefForm.pastor_persona,
+      preferred_language: prefForm.preferred_language,
+      reminder_time: `${prefForm.reminder_time}:00`,
+      reminder_level: prefForm.reminder_level,
+    });
+    settingsNotice.value = 'Preferences saved.';
+  } catch (err) {
+    settingsNotice.value = err instanceof Error ? err.message : 'Unable to save settings.';
+  }
+}
+
+function previewFocusLock() {
+  settingsOpen.value = false;
+  auth.triggerFocusLock();
+}
+
+async function goToPastor() {
+  auth.markReadingCompleted();
+  await router.push('/pastor');
+}
+</script>
+
+<style scoped>
+.today-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.date-stamp {
+  margin: 4px 0 0;
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  color: var(--text-primary);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  background: var(--bg-surface);
+}
+
+.devotional-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.body-paragraph {
+  margin: 0;
+  font-size: 1rem;
+  line-height: var(--leading-reading);
+  color: var(--text-primary);
+}
+
+.today-footer {
+  padding-top: 16px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.full-cta {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.empty-state {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheet-title {
+  margin: 4px 0 0;
+  font-size: 1.45rem;
+}
+
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-footer-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+</style>

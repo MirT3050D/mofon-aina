@@ -1,0 +1,259 @@
+/* Mofon'Aina — "Tactile Parchment & Warm Ink" Editorial Design System */
+
+:root {
+  /* Daylight Mode ("Parchment") */
+  --bg-canvas: #FAF7F2;
+  --bg-surface: #F2ECE1;
+  --bg-elevated: #FFFFFF;
+  --text-primary: #1F1D1A;
+  --text-muted: #6B655E;
+  --accent-primary: #B85D3B;
+  --accent-primary-ink: #FAF7F2;
+  --accent-sage: #4F6D5A;
+  --accent-sage-soft: rgba(79, 109, 90, 0.12);
+  --accent-terracotta-soft: rgba(184, 93, 59, 0.11);
+  --border-hairline: #E4DDD1;
+
+  /* Typography */
+  --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Reading rhythm */
+  --measure-reading: 62ch;
+  --leading-reading: 1.75;
+  --radius-card: 16px;
+  --radius-block: 12px;
+  --radius-pill: 999px;
+
+  /* Ionic bridge variables */
+  --ion-background-color: var(--bg-canvas);
+  --ion-text-color: var(--text-primary);
+  --ion-font-family: var(--font-sans);
+  --ion-color-primary: var(--accent-primary);
+  --ion-color-primary-contrast: var(--accent-primary-ink);
+  --ion-tab-bar-background: var(--bg-canvas);
+  --ion-tab-bar-border-color: var(--border-hairline);
+  --ion-tab-bar-color: var(--text-muted);
+  --ion-tab-bar-color-selected: var(--accent-primary);
+  --ion-toolbar-background: var(--bg-canvas);
+  --ion-toolbar-color: var(--text-primary);
+  --ion-toolbar-border-color: var(--border-hairline);
+  --ion-item-background: transparent;
+}
+
+/* Evening Mode ("Candlelight") */
+:root[data-theme='evening'] {
+  --bg-canvas: #141210;
+  --bg-surface: #1E1B18;
+  --bg-elevated: #26221E;
+  --text-primary: #EFECE6;
+  --text-muted: #9A9288;
+  --accent-primary: #D47A57;
+  --accent-primary-ink: #141210;
+  --accent-sage: #6F927C;
+  --accent-sage-soft: rgba(111, 146, 124, 0.16);
+  --accent-terracotta-soft: rgba(212, 122, 87, 0.16);
+  --border-hairline: #2D2924;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='daylight']) {
+    --bg-canvas: #141210;
+    --bg-surface: #1E1B18;
+    --bg-elevated: #26221E;
+    --text-primary: #EFECE6;
+    --text-muted: #9A9288;
+    --accent-primary: #D47A57;
+    --accent-primary-ink: #141210;
+    --accent-sage: #6F927C;
+    --accent-sage-soft: rgba(111, 146, 124, 0.16);
+    --accent-terracotta-soft: rgba(212, 122, 87, 0.16);
+    --border-hairline: #2D2924;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+ion-app,
+ion-content {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.editorial-container {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 20px 20px 44px;
+}
+
+.reading-measure {
+  max-width: var(--measure-reading);
+  line-height: var(--leading-reading);
+}
+
+.serif-display {
+  font-family: var(--font-serif);
+  letter-spacing: -0.01em;
+}
+
+.micro-label {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.hairline-divider {
+  border: 0;
+  border-top: 1px solid var(--border-hairline);
+  margin: 20px 0;
+}
+
+.surface-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  padding: 20px;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--accent-primary);
+  color: var(--accent-primary-ink);
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--radius-block);
+  padding: 13px 20px;
+  font-family: var(--font-sans);
+  font-size: 0.94rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.btn-primary:hover {
+  opacity: 0.92;
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-block);
+  padding: 9px 14px;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn-ghost:hover {
+  background: var(--bg-surface);
+}
+
+.pill-sage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-sage-soft);
+  color: var(--accent-sage);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.pill-terracotta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-terracotta-soft);
+  color: var(--accent-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.grace-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-sage);
+  display: inline-block;
+}
+
+.form-input {
+  width: 100%;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-block);
+  padding: 12px 14px;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.form-input:focus {
+  border-color: var(--accent-primary);
+}
+
+.status-banner {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-left: 3px solid var(--accent-primary);
+  border-radius: var(--radius-block);
+  padding: 11px 14px;
+  font-size: 0.86rem;
+  color: var(--text-primary);
+}
+
+.status-banner.sage {
+  border-left-color: var(--accent-sage);
+}
+
+/* Editorial 4-tab bottom navigation bar */
+ion-tab-bar.mofon-tab-bar {
+  --background: var(--bg-canvas);
+  border-top: 1px solid var(--border-hairline);
+  height: 62px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+ion-tab-button.mofon-tab-button {
+  --color: var(--text-muted);
+  --color-selected: var(--accent-primary);
+  gap: 4px;
+}
+
+ion-tab-button.mofon-tab-button span.tab-label {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
