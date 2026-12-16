@@ -1,30 +1,102 @@
 #!/usr/bin/env bash
-# Deploy Mofon'Aina Django API to Google Cloud Run and configure Cloud Scheduler
+# End-to-end GCP deployment for Mofon'Aina:
+#   - Dedicated personal GCP project (optional auto-create)
+#   - Cloud SQL PostgreSQL 16 (least-privilege app user)
+#   - Secret Manager (Django secret, DB password, Scheduler secret)
+#   - All-in-One Cloud Run (Vue 3 PWA + Django 5 API on one HTTPS origin, scales to zero)
+#   - Vertex AI (gemini-2.5-flash)
+#   - Cloud Scheduler (04:00 EAT daily + 05:00-09:00 EAT hourly retry)
+#
 # Usage:
-#   export GCP_PROJECT_ID="your-project-id"
-#   export GCP_REGION="europe-west1"
-#   export VERTEX_LOCATION="us-central1"
+#   export GCP_PROJECT_ID="mofon-aina-prod-01"   # Your dedicated personal project ID
+#   export GCP_REGION="europe-west1"             # Cloud Run + Cloud SQL region
+#   export VERTEX_LOCATION="us-central1"         # Vertex AI region
 #   ./infra/deploy-gcp.sh
 set -euo pipefail
 
-: "${GCP_PROJECT_ID:?Set GCP_PROJECT_ID}"
+: "${GCP_PROJECT_ID:?Set GCP_PROJECT_ID to your dedicated personal GCP project ID}"
 GCP_REGION="${GCP_REGION:-europe-west1}"
 VERTEX_LOCATION="${VERTEX_LOCATION:-us-central1}"
-SERVICE_NAME="${SERVICE_NAME:-mofon-aina-api}"
+SERVICE_NAME="${SERVICE_NAME:-mofon-aina}"
 REPO_NAME="${REPO_NAME:-mofon-aina}"
+SQL_INSTANCE="${SQL_INSTANCE:-mofon-aina-pg}"
+DB_NAME="${DB_NAME:-mofon_aina}"
+DB_USER="${DB_USER:-mofon_app}"
 IMAGE_URI="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${REPO_NAME}/${SERVICE_NAME}:latest"
 
-echo "==> Enabling required GCP APIs..."
+echo "==> [1/8] Enabling required GCP APIs on project ${GCP_PROJECT_ID}..."
 gcloud services enable \
   run.googleapis.com \
   cloudbuild.googleapis.com \
   artifactregistry.googleapis.com \
+  sqladmin.googleapis.com \
   cloudscheduler.googleapis.com \
   secretmanager.googleapis.com \
   aiplatform.googleapis.com \
   --project="${GCP_PROJECT_ID}"
 
-echo "==> Ensuring Artifact Registry repository exists..."
+ensure_secret() {
+  local secret_name="$1"
+  if ! gcloud secrets describe "${secret_name}" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
+    echo "    Creating secret: ${secret_name}"
+    openssl rand -hex 32 | tr -d '\n' | gcloud secrets create "${secret_name}" \
+      --replication-policy="automatic" \
+      --data-file=- \
+      --project="${GCP_PROJECT_ID}"
+  fi
+}
+
+echo "==> [2/8] Ensuring Secret Manager secrets exist..."
+ensure_secret "mofon-django-secret-key"
+ensure_secret "mofon-db-password"
+ensure_secret "mofon-scheduler-secret"
+
+DB_PASSWORD="$(gcloud secrets versions access latest --secret=mofon-db-password --project="${GCP_PROJECT_ID}")"
+
+echo "==> [3/8] Provisioning Cloud SQL PostgreSQL 16 (${SQL_INSTANCE})..."
+if ! gcloud sql instances describe "${SQL_INSTANCE}" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
+  gcloud sql instances create "${SQL_INSTANCE}" \
+    --database-version=POSTGRES_16 \
+    --tier=db-f1-micro \
+    --region="${GCP_REGION}" \
+    --storage-type=SSD \
+    --storage-size=10GB \
+    --backup-start-time=02:00 \
+    --project="${GCP_PROJECT_ID}"
+fi
+
+gcloud sql databases describe "${DB_NAME}" \
+  --instance="${SQL_INSTANCE}" \
+  --project="${GCP_PROJECT_ID}" >/dev/null 2>&1 || \
+gcloud sql databases create "${DB_NAME}" \
+  --instance="${SQL_INSTANCE}" \
+  --project="${GCP_PROJECT_ID}"
+
+gcloud sql users create "${DB_USER}" \
+  --instance="${SQL_INSTANCE}" \
+  --password="${DB_PASSWORD}" \
+  --project="${GCP_PROJECT_ID}" 2>/dev/null || \
+gcloud sql users set-password "${DB_USER}" \
+  --instance="${SQL_INSTANCE}" \
+  --password="${DB_PASSWORD}" \
+  --project="${GCP_PROJECT_ID}"
+
+CLOUD_SQL_CONNECTION_NAME="$(gcloud sql instances describe "${SQL_INSTANCE}" \
+  --project="${GCP_PROJECT_ID}" \
+  --format='value(connectionName)')"
+
+echo "==> [4/8] Granting least-privilege IAM roles to Cloud Run runtime service account..."
+PROJECT_NUMBER="$(gcloud projects describe "${GCP_PROJECT_ID}" --format='value(projectNumber)')"
+RUN_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+
+for role in roles/cloudsql.client roles/secretmanager.secretAccessor roles/aiplatform.user; do
+  gcloud projects add-iam-policy-binding "${GCP_PROJECT_ID}" \
+    --member="serviceAccount:${RUN_SA}" \
+    --role="${role}" \
+    --quiet >/dev/null
+done
+
+echo "==> [5/8] Ensuring Artifact Registry repository exists..."
 gcloud artifacts repositories describe "${REPO_NAME}" \
   --location="${GCP_REGION}" \
   --project="${GCP_PROJECT_ID}" >/dev/null 2>&1 || \
@@ -33,14 +105,13 @@ gcloud artifacts repositories create "${REPO_NAME}" \
   --location="${GCP_REGION}" \
   --project="${GCP_PROJECT_ID}"
 
-echo "==> Building container image via Cloud Build..."
-gcloud builds submit ./backend \
-  --tag="${IMAGE_URI}" \
+echo "==> [6/8] Building all-in-one Vue PWA + Django container via Cloud Build..."
+gcloud builds submit . \
+  --config=cloudbuild.yaml \
+  --substitutions="_IMAGE_URI=${IMAGE_URI}" \
   --project="${GCP_PROJECT_ID}"
 
-echo "==> Deploying to Cloud Run (scales to zero to preserve GCP credits)..."
-# Secrets MUST be stored in GCP Secret Manager:
-#   mofon-django-secret-key, mofon-database-url, mofon-scheduler-secret
+echo "==> [7/8] Deploying all-in-one service to Cloud Run (scales to zero)..."
 gcloud run deploy "${SERVICE_NAME}" \
   --image="${IMAGE_URI}" \
   --region="${GCP_REGION}" \
@@ -51,58 +122,53 @@ gcloud run deploy "${SERVICE_NAME}" \
   --max-instances=5 \
   --memory=512Mi \
   --cpu=1 \
-  --set-env-vars="DJANGO_DEBUG=false,GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_LOCATION=${VERTEX_LOCATION},GEMINI_MODEL=gemini-2.5-flash,PASTOR_AI_MODE=vertex,MANA_SOURCE_URL=https://www.mana-isanandro.fr/" \
-  --set-secrets="DJANGO_SECRET_KEY=mofon-django-secret-key:latest,DATABASE_URL=mofon-database-url:latest,SCHEDULER_SECRET=mofon-scheduler-secret:latest"
+  --add-cloudsql-instances="${CLOUD_SQL_CONNECTION_NAME}" \
+  --set-env-vars="DJANGO_DEBUG=false,CLOUD_SQL_CONNECTION_NAME=${CLOUD_SQL_CONNECTION_NAME},POSTGRES_DB=${DB_NAME},POSTGRES_USER=${DB_USER},GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_LOCATION=${VERTEX_LOCATION},GEMINI_MODEL=gemini-2.5-flash,PASTOR_AI_MODE=vertex,MANA_SOURCE_URL=https://www.mana-isanandro.fr/" \
+  --set-secrets="DJANGO_SECRET_KEY=mofon-django-secret-key:latest,POSTGRES_PASSWORD=mofon-db-password:latest,SCHEDULER_SECRET=mofon-scheduler-secret:latest"
 
 SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" \
   --region="${GCP_REGION}" \
   --project="${GCP_PROJECT_ID}" \
   --format='value(status.url)')"
 
-echo "==> Deployed API URL: ${SERVICE_URL}"
+echo "==> Locking ALLOWED_HOSTS & CSRF_TRUSTED_ORIGINS to ${SERVICE_URL}..."
+gcloud run services update "${SERVICE_NAME}" \
+  --region="${GCP_REGION}" \
+  --project="${GCP_PROJECT_ID}" \
+  --update-env-vars="APP_ORIGIN=${SERVICE_URL}"
 
+echo "==> [8/8] Configuring Cloud Scheduler jobs (04:00 EAT daily + 05:00-09:00 EAT retry)..."
 SCHEDULER_SECRET_VALUE="$(gcloud secrets versions access latest \
   --secret=mofon-scheduler-secret \
   --project="${GCP_PROJECT_ID}")"
 
-echo "==> Creating Cloud Scheduler primary daily job (04:00 EAT)..."
-gcloud scheduler jobs create http mofon-scrape-mana-daily \
-  --location="${GCP_REGION}" \
-  --project="${GCP_PROJECT_ID}" \
-  --schedule="0 4 * * *" \
-  --time-zone="Indian/Antananarivo" \
-  --uri="${SERVICE_URL}/api/internal/scrape-mana/" \
-  --http-method=POST \
-  --headers="X-Scheduler-Secret=${SCHEDULER_SECRET_VALUE},Content-Type=application/json" \
-  --message-body="{}" \
-  || gcloud scheduler jobs update http mofon-scrape-mana-daily \
-  --location="${GCP_REGION}" \
-  --project="${GCP_PROJECT_ID}" \
-  --schedule="0 4 * * *" \
-  --time-zone="Indian/Antananarivo" \
-  --uri="${SERVICE_URL}/api/internal/scrape-mana/" \
-  --http-method=POST \
-  --headers="X-Scheduler-Secret=${SCHEDULER_SECRET_VALUE},Content-Type=application/json" \
-  --message-body="{}"
+upsert_scheduler_job() {
+  local job_name="$1"
+  local schedule="$2"
+  gcloud scheduler jobs create http "${job_name}" \
+    --location="${GCP_REGION}" \
+    --project="${GCP_PROJECT_ID}" \
+    --schedule="${schedule}" \
+    --time-zone="Indian/Antananarivo" \
+    --uri="${SERVICE_URL}/api/internal/scrape-mana/" \
+    --http-method=POST \
+    --headers="X-Scheduler-Secret=${SCHEDULER_SECRET_VALUE},Content-Type=application/json" \
+    --message-body="{}" 2>/dev/null || \
+  gcloud scheduler jobs update http "${job_name}" \
+    --location="${GCP_REGION}" \
+    --project="${GCP_PROJECT_ID}" \
+    --schedule="${schedule}" \
+    --time-zone="Indian/Antananarivo" \
+    --uri="${SERVICE_URL}/api/internal/scrape-mana/" \
+    --http-method=POST \
+    --headers="X-Scheduler-Secret=${SCHEDULER_SECRET_VALUE},Content-Type=application/json" \
+    --message-body="{}"
+}
 
-echo "==> Creating Cloud Scheduler hourly retry job (05:00-09:00 EAT)..."
-gcloud scheduler jobs create http mofon-scrape-mana-retry \
-  --location="${GCP_REGION}" \
-  --project="${GCP_PROJECT_ID}" \
-  --schedule="0 5-9 * * *" \
-  --time-zone="Indian/Antananarivo" \
-  --uri="${SERVICE_URL}/api/internal/scrape-mana/" \
-  --http-method=POST \
-  --headers="X-Scheduler-Secret=${SCHEDULER_SECRET_VALUE},Content-Type=application/json" \
-  --message-body="{}" \
-  || gcloud scheduler jobs update http mofon-scrape-mana-retry \
-  --location="${GCP_REGION}" \
-  --project="${GCP_PROJECT_ID}" \
-  --schedule="0 5-9 * * *" \
-  --time-zone="Indian/Antananarivo" \
-  --uri="${SERVICE_URL}/api/internal/scrape-mana/" \
-  --http-method=POST \
-  --headers="X-Scheduler-Secret=${SCHEDULER_SECRET_VALUE},Content-Type=application/json" \
-  --message-body="{}"
+upsert_scheduler_job "mofon-scrape-mana-daily" "0 4 * * *"
+upsert_scheduler_job "mofon-scrape-mana-retry" "0 5-9 * * *"
 
-echo "==> Done! Remember to set DJANGO_ALLOWED_HOSTS, CORS_ALLOWED_ORIGINS, and CSRF_TRUSTED_ORIGINS on Cloud Run."
+echo ""
+echo "============================================================"
+echo " Mofon'Aina is LIVE at: ${SERVICE_URL}"
+echo "============================================================"

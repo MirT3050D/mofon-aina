@@ -93,7 +93,17 @@ SAMPLE_DEVOTIONALS = [
 class Command(BaseCommand):
     help = "Seed sample Mana Isan'andro devotionals for local development."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--if-empty",
+            action="store_true",
+            help="Only seed if DailyMana table currently has no rows.",
+        )
+
     def handle(self, *args, **options):
+        if options.get("if_empty") and DailyMana.objects.exists():
+            self.stdout.write("DailyMana already populated; skipping --if-empty seed.")
+            return
         today = date.today()
         created_count = 0
         for item in SAMPLE_DEVOTIONALS:

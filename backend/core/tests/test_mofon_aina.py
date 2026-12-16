@@ -354,3 +354,9 @@ class ApiSecurityAndFlowTests(TestCase):
         duplicate = self.client.post("/api/internal/scrape-mana/", {}, format="json", **headers)
         self.assertEqual(duplicate.status_code, 202)
         self.assertEqual(duplicate.data["status"], "stale_content_retrying")
+
+    def test_spa_root_route_serves_html(self):
+        resp = self.client.get("/today")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("text/html", resp["Content-Type"])
+

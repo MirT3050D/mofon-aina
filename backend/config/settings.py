@@ -5,7 +5,7 @@ import logging
 import os
 import secrets
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -37,6 +37,12 @@ ALLOWED_HOSTS = [
     for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if h.strip()
 ]
+
+APP_ORIGIN = os.environ.get("APP_ORIGIN", "").strip().rstrip("/")
+if APP_ORIGIN:
+    _app_host = urlparse(APP_ORIGIN).hostname
+    if _app_host and _app_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_app_host)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -84,6 +90,21 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 
 def _build_database_config() -> dict:
+    cloud_sql_conn = os.environ.get("CLOUD_SQL_CONNECTION_NAME", "").strip()
+    if cloud_sql_conn:
+        # Cloud Run connects to Cloud SQL PostgreSQL 16 over the managed Unix socket
+        # TODO(security): Use IAM DB authentication / mTLS where applicable and dedicated
+        # least-privilege application role (never postgres superuser).
+        return {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get("POSTGRES_DB", "mofon_aina"),
+            "USER": os.environ.get("POSTGRES_USER", "mofon_app"),
+            "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
+            "HOST": f"/cloudsql/{cloud_sql_conn}",
+            "PORT": "",
+            "CONN_MAX_AGE": 60,
+        }
+
     db_url = os.environ.get("DATABASE_URL", "").strip()
     if not db_url:
         return {
@@ -94,13 +115,14 @@ def _build_database_config() -> dict:
     if parsed.scheme in {"postgres", "postgresql"}:
         # TODO(security): Enforce PostgreSQL mTLS (sslmode=verify-full + client certs)
         # and least-privilege DB role in GCP Cloud SQL production deployment.
+        query_host = parse_qs(parsed.query).get("host", [""])[0]
         return {
             "ENGINE": "django.db.backends.postgresql",
             "NAME": parsed.path.lstrip("/"),
             "USER": parsed.username or "",
             "PASSWORD": parsed.password or "",
-            "HOST": parsed.hostname or "127.0.0.1",
-            "PORT": str(parsed.port or 5432),
+            "HOST": query_host or parsed.hostname or "127.0.0.1",
+            "PORT": "" if query_host else str(parsed.port or 5432),
             "CONN_MAX_AGE": 60,
         }
     raise ImproperlyConfigured(f"Unsupported DATABASE_URL scheme: {parsed.scheme}")
@@ -137,6 +159,13 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# All-in-one Cloud Run SPA bundle (built by root Dockerfile Stage 1)
+FRONTEND_DIST_DIR = Path(
+    os.environ.get("FRONTEND_DIST_DIR", str(BASE_DIR.parent / "frontend" / "dist"))
+)
+if FRONTEND_DIST_DIR.is_dir():
+    WHITENOISE_ROOT = FRONTEND_DIST_DIR
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -179,6 +208,8 @@ CORS_ALLOWED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+if APP_ORIGIN and APP_ORIGIN not in CORS_ALLOWED_ORIGINS:
+    CORS_ALLOWED_ORIGINS.append(APP_ORIGIN)
 CORS_ALLOW_METHODS = ["GET", "POST", "PATCH", "OPTIONS"]
 
 CSRF_TRUSTED_ORIGINS = [
@@ -189,6 +220,8 @@ CSRF_TRUSTED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+if APP_ORIGIN and APP_ORIGIN not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append(APP_ORIGIN)
 
 # Django REST Framework: cookie-based SessionAuthentication + global rate limits
 REST_FRAMEWORK = {

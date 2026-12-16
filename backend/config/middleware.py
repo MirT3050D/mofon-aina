@@ -6,10 +6,12 @@ from django.http import HttpRequest, HttpResponse
 ALLOWED_HTTP_METHODS = frozenset({"GET", "HEAD", "POST", "PATCH", "OPTIONS"})
 NO_STORE_PREFIXES = ("/api/auth/", "/api/sessions/")
 
+# Note: script-src remains strictly 'self' (no unsafe-inline or unsafe-eval).
+# TODO(security): Replace style-src 'unsafe-inline' with nonces if Ionic removes runtime inline styles.
 STRICT_CSP = (
     "default-src 'self'; "
     "script-src 'self'; "
-    "style-src 'self' https://fonts.googleapis.com; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "font-src 'self' https://fonts.gstatic.com; "
     "img-src 'self' data:; "
     "connect-src 'self'; "

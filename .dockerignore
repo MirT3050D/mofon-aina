@@ -1,0 +1,13 @@
+.git
+.venv
+backend/.venv
+backend/db.sqlite3
+backend/staticfiles
+frontend/node_modules
+frontend/dist
+frontend/android
+frontend/ios
+*.log
+.env
+.env.*
+gemini-code-*.md
