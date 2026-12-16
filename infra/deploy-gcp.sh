@@ -138,12 +138,13 @@ SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" \
   --region="${GCP_REGION}" \
   --project="${GCP_PROJECT_ID}" \
   --format='value(status.url)')"
+DETERMINISTIC_URL="https://${SERVICE_NAME}-${PROJECT_NUMBER}.${GCP_REGION}.run.app"
 
-echo "==> Locking ALLOWED_HOSTS & CSRF_TRUSTED_ORIGINS to ${SERVICE_URL}..."
+echo "==> Locking ALLOWED_HOSTS & CSRF_TRUSTED_ORIGINS to ${SERVICE_URL} and ${DETERMINISTIC_URL}..."
 gcloud run services update "${SERVICE_NAME}" \
   --region="${GCP_REGION}" \
   --project="${GCP_PROJECT_ID}" \
-  --update-env-vars="APP_ORIGIN=${SERVICE_URL}"
+  --update-env-vars="APP_ORIGIN=${SERVICE_URL}|${DETERMINISTIC_URL}"
 
 echo "==> [8/8] Configuring Cloud Scheduler jobs (04:00 EAT daily + 05:00-09:00 EAT retry)..."
 SCHEDULER_SECRET_VALUE="$(gcloud secrets versions access latest \
@@ -153,24 +154,27 @@ SCHEDULER_SECRET_VALUE="$(gcloud secrets versions access latest \
 upsert_scheduler_job() {
   local job_name="$1"
   local schedule="$2"
-  gcloud scheduler jobs create http "${job_name}" \
-    --location="${GCP_REGION}" \
-    --project="${GCP_PROJECT_ID}" \
-    --schedule="${schedule}" \
-    --time-zone="Indian/Antananarivo" \
-    --uri="${SERVICE_URL}/api/internal/scrape-mana/" \
-    --http-method=POST \
-    --headers="X-Scheduler-Secret=${SCHEDULER_SECRET_VALUE},Content-Type=application/json" \
-    --message-body="{}" 2>/dev/null || \
-  gcloud scheduler jobs update http "${job_name}" \
-    --location="${GCP_REGION}" \
-    --project="${GCP_PROJECT_ID}" \
-    --schedule="${schedule}" \
-    --time-zone="Indian/Antananarivo" \
-    --uri="${SERVICE_URL}/api/internal/scrape-mana/" \
-    --http-method=POST \
-    --headers="X-Scheduler-Secret=${SCHEDULER_SECRET_VALUE},Content-Type=application/json" \
-    --message-body="{}"
+  if gcloud scheduler jobs describe "${job_name}" --location="${GCP_REGION}" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
+    gcloud scheduler jobs update http "${job_name}" \
+      --location="${GCP_REGION}" \
+      --project="${GCP_PROJECT_ID}" \
+      --schedule="${schedule}" \
+      --time-zone="Indian/Antananarivo" \
+      --uri="${SERVICE_URL}/api/internal/scrape-mana/" \
+      --http-method=POST \
+      --update-headers="X-Scheduler-Secret=${SCHEDULER_SECRET_VALUE},Content-Type=application/json" \
+      --message-body="{}"
+  else
+    gcloud scheduler jobs create http "${job_name}" \
+      --location="${GCP_REGION}" \
+      --project="${GCP_PROJECT_ID}" \
+      --schedule="${schedule}" \
+      --time-zone="Indian/Antananarivo" \
+      --uri="${SERVICE_URL}/api/internal/scrape-mana/" \
+      --http-method=POST \
+      --headers="X-Scheduler-Secret=${SCHEDULER_SECRET_VALUE},Content-Type=application/json" \
+      --message-body="{}"
+  fi
 }
 
 upsert_scheduler_job "mofon-scrape-mana-daily" "0 4 * * *"
@@ -178,5 +182,7 @@ upsert_scheduler_job "mofon-scrape-mana-retry" "0 5-9 * * *"
 
 echo ""
 echo "============================================================"
-echo " Mofon'Aina is LIVE at: ${SERVICE_URL}"
+echo " Mofon'Aina is LIVE!"
+echo " Primary URL: ${DETERMINISTIC_URL}"
+echo " Service URL: ${SERVICE_URL}"
 echo "============================================================"

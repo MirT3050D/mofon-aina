@@ -38,9 +38,13 @@ ALLOWED_HOSTS = [
     if h.strip()
 ]
 
-APP_ORIGIN = os.environ.get("APP_ORIGIN", "").strip().rstrip("/")
-if APP_ORIGIN:
-    _app_host = urlparse(APP_ORIGIN).hostname
+APP_ORIGINS = [
+    o.strip().rstrip("/")
+    for o in os.environ.get("APP_ORIGIN", "").replace("|", ",").split(",")
+    if o.strip()
+]
+for _origin in APP_ORIGINS:
+    _app_host = urlparse(_origin).hostname
     if _app_host and _app_host not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(_app_host)
 
@@ -208,8 +212,9 @@ CORS_ALLOWED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
-if APP_ORIGIN and APP_ORIGIN not in CORS_ALLOWED_ORIGINS:
-    CORS_ALLOWED_ORIGINS.append(APP_ORIGIN)
+for _origin in APP_ORIGINS:
+    if _origin not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(_origin)
 CORS_ALLOW_METHODS = ["GET", "POST", "PATCH", "OPTIONS"]
 
 CSRF_TRUSTED_ORIGINS = [
@@ -220,8 +225,9 @@ CSRF_TRUSTED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
-if APP_ORIGIN and APP_ORIGIN not in CSRF_TRUSTED_ORIGINS:
-    CSRF_TRUSTED_ORIGINS.append(APP_ORIGIN)
+for _origin in APP_ORIGINS:
+    if _origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_origin)
 
 # Django REST Framework: cookie-based SessionAuthentication + global rate limits
 REST_FRAMEWORK = {
