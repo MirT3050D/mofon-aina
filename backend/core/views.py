@@ -462,8 +462,12 @@ class ScrapeManaInternalView(APIView):
     throttle_scope = "internal_scrape"
 
     def post(self, request):
+        force_raw = request.query_params.get("force") or (
+            request.data.get("force") if isinstance(request.data, dict) else False
+        )
+        force = str(force_raw).lower() in {"1", "true", "yes"}
         try:
-            result = fetch_and_ingest_mana()
+            result = fetch_and_ingest_mana(force=force)
         except ValueError as exc:
             return Response(
                 {"status": "parse_error", "detail": str(exc)},

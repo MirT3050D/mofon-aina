@@ -224,6 +224,7 @@ def fetch_and_ingest_mana(
     source_url: str | None = None,
     target_date: date | None = None,
     html_override: str | None = None,
+    force: bool = False,
 ) -> IngestResult:
     """Run Mana Isan'andro ingestion with SHA-256 anti-duplicate verification."""
     url = validate_source_url(source_url or settings.MANA_SOURCE_URL)
@@ -231,7 +232,7 @@ def fetch_and_ingest_mana(
     scraped = parse_mana_html(html, source_url=url)
     new_hash = compute_content_hash(scraped.reference, scraped.verse_text)
 
-    if DailyMana.objects.filter(content_hash=new_hash).exists():
+    if not force and DailyMana.objects.filter(content_hash=new_hash).exists():
         logger.info("Mana source content unchanged; scheduling retry.")
         return IngestResult(created=False, status="stale_content_retrying", mana=None)
 
