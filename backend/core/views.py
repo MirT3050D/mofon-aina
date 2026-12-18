@@ -9,6 +9,7 @@ from django.db import transaction
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -50,7 +51,7 @@ def _invalidate_all_user_sessions(user_id: str) -> None:
 
 
 def _get_today_mana() -> DailyMana | None:
-    today = date.today()
+    today = timezone.localdate()
     mana = DailyMana.objects.filter(date=today).first()
     if mana is not None:
         return mana

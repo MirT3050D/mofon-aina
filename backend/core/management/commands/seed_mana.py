@@ -123,11 +123,14 @@ class Command(BaseCommand):
             )
 
         created_count = 0
+        today_exists = live_ingested or DailyMana.objects.filter(date=today).exists()
         for item in SAMPLE_DEVOTIONALS:
-            if item["offset_days"] == 0 and live_ingested:
+            if item["offset_days"] == 0 and today_exists:
                 continue
             target_date = today - timedelta(days=item["offset_days"])
             content_hash = compute_content_hash(item["reference"], item["verse_text"])
+            if DailyMana.objects.filter(content_hash=content_hash).exists():
+                continue
             _, created = DailyMana.objects.update_or_create(
                 date=target_date,
                 defaults={

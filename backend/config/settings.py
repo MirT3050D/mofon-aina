@@ -269,9 +269,13 @@ REST_FRAMEWORK = {
 
 # Mana Isan'andro Scraper & Vertex AI settings
 MANA_SOURCE_URL = os.environ.get(
-    "MANA_SOURCE_URL", "https://www.mana-isanandro.fr/mana-anio/"
+    "MANA_SOURCE_URL", "https://apimana.mana-isanandro.fr/api/daily-mana-html"
 )
-MANA_ALLOWED_HOSTS = {"www.mana-isanandro.fr", "mana-isanandro.fr"}
+MANA_ALLOWED_HOSTS = {
+    "apimana.mana-isanandro.fr",
+    "www.mana-isanandro.fr",
+    "mana-isanandro.fr",
+}
 
 GCP_PROJECT_ID = os.environ.get("GCP_PROJECT_ID", "")
 GCP_LOCATION = os.environ.get("GCP_LOCATION", "global")
