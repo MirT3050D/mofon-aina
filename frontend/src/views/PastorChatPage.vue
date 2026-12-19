@@ -1,6 +1,6 @@
 <template>
   <ion-page>
-    <ion-content :fullscreen="true">
+    <ion-content ref="contentEl" :fullscreen="true">
       <main class="editorial-container pastor-layout">
         <!-- Header: Persona badge + Finish & Save Card -->
         <header class="pastor-header">
@@ -108,36 +108,39 @@
             {{ chip }}
           </button>
         </div>
-
-        <!-- Auto-expanding Reflection Composer -->
-        <form class="composer-bar" @submit.prevent="handleSend">
-          <textarea
-            ref="textareaEl"
-            v-model="draft"
-            rows="1"
-            class="composer-textarea"
-            :placeholder="t.pastor.composerPlaceholder"
-            maxlength="2000"
-            @input="autoGrow"
-            @keydown.enter.exact.prevent="handleSend"
-          />
-          <button
-            type="submit"
-            class="btn-primary send-btn"
-            :disabled="!draft.trim() || pastorStore.sending"
-            :aria-label="t.pastor.sendAriaLabel"
-          >
-            <SendHorizontal :size="17" :stroke-width="1.75" />
-          </button>
-        </form>
       </main>
     </ion-content>
+
+    <!-- Docked Reflection Composer (outside IonContent so typing never jumps scroll) -->
+    <ion-footer class="composer-footer ion-no-border">
+      <form class="composer-bar" @submit.prevent="handleSend">
+        <textarea
+          ref="textareaEl"
+          v-model="draft"
+          rows="1"
+          class="composer-textarea"
+          :placeholder="t.pastor.composerPlaceholder"
+          maxlength="2000"
+          @input="autoGrow"
+          @focus="scrollToBottom"
+          @keydown.enter.exact.prevent="handleSend"
+        />
+        <button
+          type="submit"
+          class="btn-primary send-btn"
+          :disabled="!draft.trim() || pastorStore.sending"
+          :aria-label="t.pastor.sendAriaLabel"
+        >
+          <SendHorizontal :size="17" :stroke-width="1.75" />
+        </button>
+      </form>
+    </ion-footer>
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { IonContent, IonPage } from '@ionic/vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { IonContent, IonFooter, IonPage } from '@ionic/vue';
 import { Check, SendHorizontal } from 'lucide-vue-next';
 import SummaryCard from '@/components/SummaryCard.vue';
 import { useI18n } from '@/i18n/useI18n';
@@ -152,6 +155,7 @@ const { t, format } = useI18n();
 
 const draft = ref('');
 const textareaEl = ref<HTMLTextAreaElement | null>(null);
+const contentEl = ref<InstanceType<typeof IonContent> | null>(null);
 
 const personaLabel = computed(() => {
   const persona = auth.user?.preferences.pastor_persona ?? 'BRO';
@@ -180,11 +184,27 @@ function splitParagraphs(text: string): string[] {
     .filter(Boolean);
 }
 
+async function scrollToBottom() {
+  await nextTick();
+  const ionEl = contentEl.value?.$el as { scrollToBottom?: (duration?: number) => Promise<void> } | undefined;
+  if (ionEl?.scrollToBottom) {
+    await ionEl.scrollToBottom(180);
+  }
+}
+
 function autoGrow() {
   const el = textareaEl.value;
   if (!el) return;
+  const prevScrollTop = el.scrollTop;
   el.style.height = 'auto';
-  el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  const nextHeight = Math.min(el.scrollHeight, 150);
+  el.style.height = `${nextHeight}px`;
+  // Keep caret line visible when text overflows max-height
+  if (el.scrollHeight > 150 && el.selectionStart === el.value.length) {
+    el.scrollTop = el.scrollHeight;
+  } else {
+    el.scrollTop = prevScrollTop;
+  }
 }
 
 async function useChip(text: string) {
@@ -198,17 +218,27 @@ async function handleSend() {
   draft.value = '';
   if (textareaEl.value) textareaEl.value.style.height = 'auto';
   await pastorStore.sendMessage(text);
+  await scrollToBottom();
 }
 
 async function handleFinish() {
   await pastorStore.finishAndSaveCard();
+  await scrollToBottom();
 }
+
+watch(
+  () => pastorStore.activeSession?.messages.length ?? 0,
+  () => {
+    void scrollToBottom();
+  }
+);
 
 onMounted(async () => {
   if (!manaStore.todayMana) {
     await manaStore.loadTodayMana();
   }
   await pastorStore.openTodaySession(manaStore.todayMana ?? undefined);
+  await scrollToBottom();
 });
 </script>
 
@@ -355,17 +385,25 @@ onMounted(async () => {
   border-color: var(--accent-primary);
 }
 
+.composer-footer {
+  background: var(--bg-canvas);
+  border-top: 1px solid var(--border-hairline);
+  padding: 10px 20px calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
 .composer-bar {
+  max-width: 640px;
+  margin: 0 auto;
   display: flex;
   align-items: flex-end;
   gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-hairline);
 }
 
 .composer-textarea {
   flex: 1;
   resize: none;
+  max-height: 150px;
+  overflow-y: auto;
   background: var(--bg-elevated);
   color: var(--text-primary);
   border: 1px solid var(--border-hairline);
